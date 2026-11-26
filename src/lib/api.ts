@@ -128,7 +128,7 @@ export const apiRequest = {
     resource: string,
     cursor?: { lastId: string; lastCreatedAt: string } | null,
     params?: Record<string, any>
-  ): Promise<{ records: T[]; nextCursor: { lastId: string; lastCreatedAt: string } | null }> => {
+  ): Promise<{ records: T[]; nextCursor: { lastId: string; lastCreatedAt: string } | null; total?: number }> => {
     const query: Record<string, any> = { ...params };
     if (cursor?.lastId) query.lastId = cursor.lastId;
     if (cursor?.lastCreatedAt) query.lastCreatedAt = cursor.lastCreatedAt;
@@ -170,10 +170,12 @@ export const apiRequest = {
     const limit = Number(query.limit) || 10;
     const records = rawData.data?.records ?? [];
     const nextCursor = records.length < limit ? null : (rawData.data?.nextCursor ?? null);
+    const total = typeof rawData.data?.total === "number" ? rawData.data.total : undefined;
 
     return {
       records,
       nextCursor,
+      ...(total !== undefined ? { total } : {}),
     };
   },
 

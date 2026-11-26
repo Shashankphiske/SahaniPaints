@@ -158,20 +158,31 @@ export default function MaterialRequestsPage() {
   const projectsList = useMemo(() => (Array.isArray(projectsData.data) ? projectsData.data : []), [projectsData.data]);
   const productsList = useMemo(() => (Array.isArray(productsData.data) ? productsData.data : []), [productsData.data]);
 
-  // Project options filtered by typed query
+  // Project options (full list — modal handles local search & 20-row pagination)
   const filteredProjectOptions = useMemo(
-    () =>
-      projectsList
-        .filter((p) => !projectFilter || p.name.toLowerCase().includes(projectFilter.toLowerCase()))
-        .slice(0, 10)
-        .map((p) => ({ id: p.id, label: p.name })),
-    [projectsList, projectFilter]
+    () => projectsList.map((p) => ({ id: p.id, label: p.name })),
+    [projectsList]
   );
 
-  // Helper to get filtered catalog and project products for a specific row
-  const getProductOptionsForRow = (filterQuery: string) => {
-    const q = (filterQuery || "").toLowerCase().trim();
+  // Helper to get catalog and project products (modal handles local search & pagination)
+  const getProductOptionsForRow = (_filterQuery?: string) => {
     const projectProducts = fullSelectedProject?.projectProducts?.map((pp: any) => pp.product).filter(Boolean) || [];
+
+    const buildOpt = (list: any[], isProj: boolean) => {
+      const count = list.length;
+      const label = isProj
+        ? (count > 1 ? `${list[0].name} (Project • ${count} sizes)` : `${list[0].name} (Project)`)
+        : (count > 1 ? `${list[0].name} (${count} sizes)` : list[0].name);
+      return {
+        id: list[0].id,
+        label,
+        variants: list.map((p) => ({
+          id: p.id,
+          label: p.size || "Standard",
+          sublabel: p.price ? `₹${Number(p.price).toLocaleString("en-IN")}/pack` : undefined,
+        })),
+      };
+    };
 
     if (projectProducts.length > 0) {
       const projMap = new Map<string, any[]>();
@@ -180,16 +191,7 @@ export default function MaterialRequestsPage() {
         if (!projMap.has(key)) projMap.set(key, []);
         projMap.get(key)!.push(p);
       }
-      const projFiltered: { id: string; label: string }[] = [];
-      for (const [key, list] of projMap.entries()) {
-        if (!q || key.includes(q)) {
-          const count = list.length;
-          const label = count > 1 
-            ? `${list[0].name} (Project • ${count} sizes)` 
-            : `${list[0].name} (Project)`;
-          projFiltered.push({ id: list[0].id, label });
-        }
-      }
+      const projFiltered = Array.from(projMap.values()).map((list) => buildOpt(list, true));
 
       const projKeys = new Set(projMap.keys());
       const catMap = new Map<string, any[]>();
@@ -199,18 +201,9 @@ export default function MaterialRequestsPage() {
         if (!catMap.has(key)) catMap.set(key, []);
         catMap.get(key)!.push(p);
       }
-      const catalogFiltered: { id: string; label: string }[] = [];
-      for (const [key, list] of catMap.entries()) {
-        if (!q || key.includes(q)) {
-          const count = list.length;
-          const label = count > 1 
-            ? `${list[0].name} (${count} sizes)` 
-            : list[0].name;
-          catalogFiltered.push({ id: list[0].id, label });
-        }
-      }
+      const catalogFiltered = Array.from(catMap.values()).map((list) => buildOpt(list, false));
 
-      return [...projFiltered, ...catalogFiltered.slice(0, 15)];
+      return [...projFiltered, ...catalogFiltered];
     }
 
     const catMap = new Map<string, any[]>();
@@ -219,18 +212,7 @@ export default function MaterialRequestsPage() {
       if (!catMap.has(key)) catMap.set(key, []);
       catMap.get(key)!.push(p);
     }
-    const catalogFiltered: { id: string; label: string }[] = [];
-    for (const [key, list] of catMap.entries()) {
-      if (!q || key.includes(q)) {
-        const count = list.length;
-        const label = count > 1 
-          ? `${list[0].name} (${count} sizes)` 
-          : list[0].name;
-        catalogFiltered.push({ id: list[0].id, label });
-      }
-    }
-
-    return catalogFiltered.slice(0, 15);
+    return Array.from(catMap.values()).map((list) => buildOpt(list, false));
   };
 
   // Actions for item rows
@@ -461,6 +443,11 @@ export default function MaterialRequestsPage() {
                       setProjectFilter("");
                     }}
                     onEnter={(val) => projectsData.forceServerSearch(val)}
+                    hasMoreBackend={projectsData.hasNextPage}
+                    onLoadMore={projectsData.fetchNextPage}
+                    isLoadingMore={projectsData.isFetchingNextPage}
+                    isSearching={projectsData.isServerSearching}
+                    totalCount={projectsData.totalCount}
                     required
                   />
                 </div>
@@ -577,7 +564,13 @@ export default function MaterialRequestsPage() {
                             }}
                             onEnter={(val) => {
                               updateItemRow(item.id, { materialName: val });
+                              productsData.forceServerSearch(val);
                             }}
+                            hasMoreBackend={productsData.hasNextPage}
+                            onLoadMore={productsData.fetchNextPage}
+                            isLoadingMore={productsData.isFetchingNextPage}
+                            isSearching={productsData.isServerSearching}
+                            totalCount={productsData.totalCount}
                             required
                           />
                         </div>

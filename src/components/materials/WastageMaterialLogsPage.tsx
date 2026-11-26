@@ -69,8 +69,11 @@ export default function WastageMaterialLogsPage() {
   const queryClient = useQueryClient();
 
   // Master lists
-  const { data: projectsData, isLoading: loadingProjects } = useMasterData<Project>("projects");
-  const { data: allProductsData } = useMasterData<Product>("products");
+  const projectsQuery = useMasterData<Project>("projects");
+  const allProductsQuery = useMasterData<Product>("products");
+  const projectsData = projectsQuery.data;
+  const loadingProjects = projectsQuery.isLoading;
+  const allProductsData = allProductsQuery.data;
 
   // Fetch wastage logs from API
   const { data: wastageLogsRaw = [], isLoading: loadingLogs } = useQuery<WastageMaterialLog[]>({
@@ -143,10 +146,25 @@ export default function WastageMaterialLogsPage() {
     setMaterialName("");
   };
 
-  // Products available in the dropdown
+  // Products available in the dropdown (full list — modal handles local search & 20-row pagination)
   const productOptions = useMemo(() => {
-    const q = (productFilter || "").toLowerCase().trim();
     const siteProducts = fullSelectedProject?.projectProducts?.map((pp: any) => pp.product).filter(Boolean) || [];
+
+    const buildOpt = (list: any[], isSite: boolean) => {
+      const count = list.length;
+      const label = isSite
+        ? (count > 1 ? `${list[0].name} (Site Product • ${count} sizes)` : `${list[0].name} (Site Product)`)
+        : (count > 1 ? `${list[0].name} (${count} sizes)` : list[0].name);
+      return {
+        id: list[0].id,
+        label,
+        variants: list.map((p) => ({
+          id: p.id,
+          label: p.size || "Standard",
+          sublabel: p.price ? `₹${Number(p.price).toLocaleString("en-IN")}/pack` : undefined,
+        })),
+      };
+    };
 
     if (siteProducts.length > 0) {
       const siteMap = new Map<string, any[]>();
@@ -155,16 +173,7 @@ export default function WastageMaterialLogsPage() {
         if (!siteMap.has(key)) siteMap.set(key, []);
         siteMap.get(key)!.push(p);
       }
-      const siteFiltered: { id: string; label: string }[] = [];
-      for (const [key, list] of siteMap.entries()) {
-        if (!q || key.includes(q)) {
-          const count = list.length;
-          const label = count > 1 
-            ? `${list[0].name} (Site Product • ${count} sizes)` 
-            : `${list[0].name} (Site Product)`;
-          siteFiltered.push({ id: list[0].id, label });
-        }
-      }
+      const siteFiltered = Array.from(siteMap.values()).map((list) => buildOpt(list, true));
 
       const siteKeys = new Set(siteMap.keys());
       const catMap = new Map<string, any[]>();
@@ -174,18 +183,9 @@ export default function WastageMaterialLogsPage() {
         if (!catMap.has(key)) catMap.set(key, []);
         catMap.get(key)!.push(p);
       }
-      const catalogFiltered: { id: string; label: string }[] = [];
-      for (const [key, list] of catMap.entries()) {
-        if (!q || key.includes(q)) {
-          const count = list.length;
-          const label = count > 1 
-            ? `${list[0].name} (${count} sizes)` 
-            : list[0].name;
-          catalogFiltered.push({ id: list[0].id, label });
-        }
-      }
+      const catalogFiltered = Array.from(catMap.values()).map((list) => buildOpt(list, false));
 
-      return [...siteFiltered, ...catalogFiltered.slice(0, 15)];
+      return [...siteFiltered, ...catalogFiltered];
     }
 
     const catMap = new Map<string, any[]>();
@@ -194,19 +194,8 @@ export default function WastageMaterialLogsPage() {
       if (!catMap.has(key)) catMap.set(key, []);
       catMap.get(key)!.push(p);
     }
-    const catalogFiltered: { id: string; label: string }[] = [];
-    for (const [key, list] of catMap.entries()) {
-      if (!q || key.includes(q)) {
-        const count = list.length;
-        const label = count > 1 
-          ? `${list[0].name} (${count} sizes)` 
-          : list[0].name;
-        catalogFiltered.push({ id: list[0].id, label });
-      }
-    }
-
-    return catalogFiltered.slice(0, 20);
-  }, [allProducts, fullSelectedProject, productFilter]);
+    return Array.from(catMap.values()).map((list) => buildOpt(list, false));
+  }, [allProducts, fullSelectedProject]);
 
   const availablePackSizes = useMemo(() => {
     const clean = (materialName || "").toLowerCase().trim();
@@ -405,15 +394,18 @@ export default function WastageMaterialLogsPage() {
                   <SearchableSelect
                     value={selectedProjectId}
                     displayValue={projectDisplay}
-                    options={projectsList
-                      .filter((p) => !projectFilter || p.name.toLowerCase().includes(projectFilter.toLowerCase()))
-                      .slice(0, 15)
-                      .map((p) => ({ id: p.id, label: p.name }))}
+                    options={projectsList.map((p) => ({ id: p.id, label: p.name }))}
                     placeholder="Search or select site..."
                     inputHeight="h-10"
                     onSearchChange={setProjectFilter}
                     onSelect={(id, label) => handleSelectProject(id, label)}
                     onClear={handleClearProject}
+                    onEnter={(val) => projectsQuery.forceServerSearch(val)}
+                    hasMoreBackend={projectsQuery.hasNextPage}
+                    onLoadMore={projectsQuery.fetchNextPage}
+                    isLoadingMore={projectsQuery.isFetchingNextPage}
+                    isSearching={projectsQuery.isServerSearching}
+                    totalCount={projectsQuery.totalCount}
                     required
                   />
                 </div>
@@ -471,7 +463,15 @@ export default function WastageMaterialLogsPage() {
                       setShade("");
                       setProductFilter("");
                     }}
-                    onEnter={(val) => setMaterialName(val)}
+                    onEnter={(val) => {
+                      setMaterialName(val);
+                      allProductsQuery.forceServerSearch(val);
+                    }}
+                    hasMoreBackend={allProductsQuery.hasNextPage}
+                    onLoadMore={allProductsQuery.fetchNextPage}
+                    isLoadingMore={allProductsQuery.isFetchingNextPage}
+                    isSearching={allProductsQuery.isServerSearching}
+                    totalCount={allProductsQuery.totalCount}
                     required
                   />
                 </div>

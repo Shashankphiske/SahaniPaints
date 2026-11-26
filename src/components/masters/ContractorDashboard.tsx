@@ -50,7 +50,8 @@ export default function ContractorDashboard({
   const [workLogsLoading, setWorkLogsLoading] = useState(false);
 
   // Fetch all projects for the dropdown selection
-  const { data: projectsRaw } = useMasterData<Project>("projects", true);
+  const projectsQuery = useMasterData<Project>("projects", true);
+  const projectsRaw = projectsQuery.data;
 
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentType, setPaymentType] = useState<"OUTGOING" | "INCOMING">("OUTGOING");
@@ -511,15 +512,18 @@ export default function ContractorDashboard({
                   <SearchableSelect
                     value={paymentProject}
                     displayValue={paymentProjectDisplay}
-                    options={projectsList
-                      .filter((p) => !paymentProjectDisplay || p.name.toLowerCase().includes(paymentProjectDisplay.toLowerCase()))
-                      .slice(0, 10)
-                      .map((p) => ({ id: p.id, label: p.name }))}
+                    options={projectsList.map((p) => ({ id: p.id, label: p.name }))}
                     placeholder="General payout (No specific site)"
                     allLabel="General payout (No specific site)"
                     onSearchChange={setPaymentProjectDisplay}
                     onSelect={(id, label) => { setPaymentProject(id); setPaymentProjectDisplay(id ? label : ""); }}
                     onClear={() => { setPaymentProject(""); setPaymentProjectDisplay(""); }}
+                    onEnter={(val) => projectsQuery.forceServerSearch(val)}
+                    hasMoreBackend={projectsQuery.hasNextPage}
+                    onLoadMore={projectsQuery.fetchNextPage}
+                    isLoadingMore={projectsQuery.isFetchingNextPage}
+                    isSearching={projectsQuery.isServerSearching}
+                    totalCount={projectsQuery.totalCount}
                   />
                 </div>
 

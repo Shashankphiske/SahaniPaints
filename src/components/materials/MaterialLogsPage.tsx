@@ -58,8 +58,10 @@ interface QueuedMaterial {
 export default function MaterialLogsPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
-  const { data: projectsData } = useMasterData<Project>("projects");
-  const { data: allProductsData } = useMasterData<Product>("products");
+  const projectsQuery = useMasterData<Project>("projects");
+  const allProductsQuery = useMasterData<Product>("products");
+  const projectsData = projectsQuery.data;
+  const allProductsData = allProductsQuery.data;
 
   const queryClient = useQueryClient();
   const { data: logsList = [], isLoading: loadingLogs } = useQuery<ProjectMaterialLog[]>({
@@ -136,10 +138,8 @@ export default function MaterialLogsPage() {
 
   // Products available in the dropdown (unique product names, site-allocated products appear first)
   const productOptions = useMemo(() => {
-    const query = productSelectDisplay.toLowerCase().trim();
-
     // Group all products by name
-    const grouped = new Map<string, { product: Product; sizes: string[]; isAllocated: boolean }>();
+    const grouped = new Map<string, { product: Product; prods: Product[]; sizes: string[]; isAllocated: boolean }>();
 
     // Set of product names allocated to the selected project
     const allocatedProductNames = new Set(
@@ -154,11 +154,13 @@ export default function MaterialLogsPage() {
       if (!grouped.has(nameKey)) {
         grouped.set(nameKey, {
           product: p,
+          prods: [p],
           sizes: [p.size || "1ltr"],
           isAllocated: allocatedProductNames.has(nameKey),
         });
       } else {
         const item = grouped.get(nameKey)!;
+        item.prods.push(p);
         if (p.size && !item.sizes.includes(p.size)) {
           item.sizes.push(p.size);
         }
@@ -168,30 +170,28 @@ export default function MaterialLogsPage() {
       }
     });
 
-    const list = Array.from(grouped.values()).filter(({ product: p, sizes }) => {
-      if (!query) return true;
-      return (
-        p.name?.toLowerCase().includes(query) ||
-        p.brand?.name?.toLowerCase().includes(query) ||
-        sizes.some((s) => s.toLowerCase().includes(query))
-      );
-    });
+    const list = Array.from(grouped.values());
 
     list.sort((a, b) => {
       if (a.isAllocated !== b.isAllocated) return b.isAllocated ? 1 : -1;
       return a.product.name.localeCompare(b.product.name);
     });
 
-    return list.slice(0, 30).map(({ product: p, sizes, isAllocated }) => {
+    return list.map(({ product: p, prods, sizes, isAllocated }) => {
       const badge = isAllocated ? " (Project)" : "";
       const brandStr = p.brand?.name ? ` [${p.brand.name}]` : "";
       const sizesStr = sizes.length > 1 ? ` • ${sizes.length} pack sizes` : ` • ${sizes[0] || "1ltr"}`;
       return {
         id: p.name,
         label: `${p.name}${brandStr}${badge}${sizesStr}`,
+        variants: prods.map((v) => ({
+          id: v.id,
+          label: v.size || "1ltr",
+          sublabel: isAdmin && v.price ? `₹${Number(v.price).toLocaleString("en-IN")}` : undefined,
+        })),
       };
     });
-  }, [allProducts, productSelectDisplay, fullSelectedProject]);
+  }, [allProducts, fullSelectedProject, isAdmin]);
 
   // Realtime: keep the React Query cache live for changes from other users
   useEffect(() => {
@@ -593,14 +593,7 @@ export default function MaterialLogsPage() {
                   <SearchableSelect
                     value={selectedProject?.id || ""}
                     displayValue={projectSelectDisplay}
-                    options={projectsList
-                      .filter(
-                        (p) =>
-                          !projectSelectDisplay ||
-                          p.name.toLowerCase().includes(projectSelectDisplay.toLowerCase())
-                      )
-                      .slice(0, 15)
-                      .map((p) => ({ id: p.id, label: p.name }))}
+                    options={projectsList.map((p) => ({ id: p.id, label: p.name }))}
                     placeholder="Search project site..."
                     allLabel="Select a project site"
                     onSearchChange={setProjectSelectDisplay}
@@ -621,6 +614,12 @@ export default function MaterialLogsPage() {
                       setSelectedVariationId("");
                       setProductSelectDisplay("");
                     }}
+                    onEnter={(val) => projectsQuery.forceServerSearch(val)}
+                    hasMoreBackend={projectsQuery.hasNextPage}
+                    onLoadMore={projectsQuery.fetchNextPage}
+                    isLoadingMore={projectsQuery.isFetchingNextPage}
+                    isSearching={projectsQuery.isServerSearching}
+                    totalCount={projectsQuery.totalCount}
                     inputHeight="h-10"
                     textSize="text-sm font-medium"
                   />
@@ -653,19 +652,32 @@ export default function MaterialLogsPage() {
                       }
                       disabled={!selectedProject}
                       onSearchChange={setProductSelectDisplay}
-                      onSelect={(productName) => {
-                        setSelectedProductName(productName);
-                        setProductSelectDisplay(productName);
-                        const variations = allProducts.filter(
-                          (p) => p.name?.toLowerCase().trim() === productName.toLowerCase().trim()
-                        );
-                        setSelectedVariationId(variations[0]?.id || "");
+                      onSelect={(selectedId) => {
+                        const chosen = allProducts.find((p) => p.id === selectedId);
+                        if (chosen) {
+                          setSelectedProductName(chosen.name);
+                          setProductSelectDisplay(chosen.name);
+                          setSelectedVariationId(chosen.id);
+                        } else {
+                          setSelectedProductName(selectedId);
+                          setProductSelectDisplay(selectedId);
+                          const variations = allProducts.filter(
+                            (p) => p.name?.toLowerCase().trim() === selectedId.toLowerCase().trim()
+                          );
+                          setSelectedVariationId(variations[0]?.id || "");
+                        }
                       }}
                       onClear={() => {
                         setSelectedProductName("");
                         setSelectedVariationId("");
                         setProductSelectDisplay("");
                       }}
+                      onEnter={(val) => allProductsQuery.forceServerSearch(val)}
+                      hasMoreBackend={allProductsQuery.hasNextPage}
+                      onLoadMore={allProductsQuery.fetchNextPage}
+                      isLoadingMore={allProductsQuery.isFetchingNextPage}
+                      isSearching={allProductsQuery.isServerSearching}
+                      totalCount={allProductsQuery.totalCount}
                       inputHeight="h-10"
                       textSize="text-sm font-medium"
                     />
@@ -992,14 +1004,7 @@ export default function MaterialLogsPage() {
                   <SearchableSelect
                     value={filterProjectId}
                     displayValue={filterProjectDisplay}
-                    options={projectsList
-                      .filter(
-                        (p) =>
-                          !filterProjectDisplay ||
-                          p.name.toLowerCase().includes(filterProjectDisplay.toLowerCase())
-                      )
-                      .slice(0, 10)
-                      .map((p) => ({ id: p.id, label: p.name }))}
+                    options={projectsList.map((p) => ({ id: p.id, label: p.name }))}
                     placeholder="All Projects"
                     allLabel="All Projects"
                     onSearchChange={setFilterProjectDisplay}
@@ -1011,6 +1016,12 @@ export default function MaterialLogsPage() {
                       setFilterProjectId("");
                       setFilterProjectDisplay("");
                     }}
+                    onEnter={(val) => projectsQuery.forceServerSearch(val)}
+                    hasMoreBackend={projectsQuery.hasNextPage}
+                    onLoadMore={projectsQuery.fetchNextPage}
+                    isLoadingMore={projectsQuery.isFetchingNextPage}
+                    isSearching={projectsQuery.isServerSearching}
+                    totalCount={projectsQuery.totalCount}
                     inputHeight="h-9"
                     textSize="text-xs"
                   />

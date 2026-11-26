@@ -61,8 +61,10 @@ interface QueuedLabour {
 export default function LabourAttendancePage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
-  const { data: projectsData } = useMasterData<Project>("projects");
-  const { data: laboursData } = useMasterData<Labour>("labours");
+  const projectsQuery = useMasterData<Project>("projects");
+  const projectsData = projectsQuery.data;
+  const laboursQuery = useMasterData<Labour>("labours");
+  const laboursData = laboursQuery.data;
 
   const queryClient = useQueryClient();
 
@@ -146,9 +148,6 @@ export default function LabourAttendancePage() {
     const handleOutsideClick = (e: MouseEvent) => {
       if (projectRef.current && !projectRef.current.contains(e.target as Node)) {
         setProjectOpen(false);
-      }
-      if (labourRef.current && !labourRef.current.contains(e.target as Node)) {
-        setLabourOpen(false);
       }
     };
     document.addEventListener("mousedown", handleOutsideClick);
@@ -852,15 +851,18 @@ export default function LabourAttendancePage() {
                   <SearchableSelect
                     value={filterProjectId}
                     displayValue={filterProjectDisplay}
-                    options={(projectsData ?? [])
-                      .filter((p) => !filterProjectDisplay || p.name.toLowerCase().includes(filterProjectDisplay.toLowerCase()))
-                      .slice(0, 10)
-                      .map((p) => ({ id: p.id, label: p.name }))}
+                    options={(projectsData ?? []).map((p) => ({ id: p.id, label: p.name }))}
                     placeholder="All Project Sites"
                     allLabel="All Project Sites"
                     onSearchChange={setFilterProjectDisplay}
                     onSelect={(id, label) => { setFilterProjectId(id); setFilterProjectDisplay(id ? label : ""); }}
                     onClear={() => { setFilterProjectId(""); setFilterProjectDisplay(""); }}
+                    onEnter={(val) => projectsQuery.forceServerSearch(val)}
+                    hasMoreBackend={projectsQuery.hasNextPage}
+                    onLoadMore={projectsQuery.fetchNextPage}
+                    isLoadingMore={projectsQuery.isFetchingNextPage}
+                    isSearching={projectsQuery.isServerSearching}
+                    totalCount={projectsQuery.totalCount}
                   />
                 </div>
 
@@ -1090,47 +1092,31 @@ export default function LabourAttendancePage() {
                 {/* Manual adding section */}
                 <div className="space-y-4">
                   {/* Labour Search */}
-                  <div ref={labourRef} className="space-y-1.5 relative overflow-visible">
+                  <div className="space-y-1.5 relative overflow-visible">
                     <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
                       Search Labourer Name *
                     </label>
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                      <Input
-                        className="pl-9 pr-8 h-10"
-                        placeholder="Search by name..."
-                        value={labourSearch}
-                        onFocus={() => setLabourOpen(true)}
-                        onChange={(e) => {
-                          setLabourSearch(e.target.value);
-                          setLabourOpen(true);
-                        }}
-                      />
-                    </div>
-
-                    {labourOpen && (
-                      <div className="absolute z-[999] bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 w-full rounded-xl shadow-xl max-h-48 overflow-y-auto mt-2 animate-in fade-in-50 slide-in-from-top-1 duration-150">
-                        {filteredLabours.map((l) => (
-                          <div
-                            key={l.id}
-                            className="px-4 py-2.5 hover:bg-slate-100 dark:hover:bg-zinc-900 cursor-pointer text-sm font-semibold transition-colors flex items-center justify-between"
-                            onMouseDown={() => handleQueueLabour(l)}
-                          >
-                            <span>{l.name}</span>
-                            {isAdmin && (
-                              <span className="text-[10px] text-muted-foreground font-mono font-bold">
-                                ₹{l.paymentPerDay}/day
-                              </span>
-                            )}
-                          </div>
-                        ))}
-                        {filteredLabours.length === 0 && (
-                          <div className="px-4 py-2 text-xs text-muted-foreground italic">
-                            No matches found.
-                          </div>
-                        )}
-                      </div>
-                    )}
+                    <SearchableSelect
+                      value=""
+                      displayValue={labourSearch}
+                      options={(Array.isArray(laboursData) ? laboursData : []).map((l) => ({
+                        id: l.id,
+                        label: isAdmin ? `${l.name} (₹${l.paymentPerDay}/day)` : l.name,
+                      }))}
+                      placeholder="Search by name..."
+                      onSearchChange={setLabourSearch}
+                      onSelect={(id) => {
+                        const found = (Array.isArray(laboursData) ? laboursData : []).find((l) => l.id === id);
+                        if (found) handleQueueLabour(found);
+                      }}
+                      onClear={() => setLabourSearch("")}
+                      onEnter={(val) => laboursQuery.forceServerSearch(val)}
+                      hasMoreBackend={laboursQuery.hasNextPage}
+                      onLoadMore={laboursQuery.fetchNextPage}
+                      isLoadingMore={laboursQuery.isFetchingNextPage}
+                      isSearching={laboursQuery.isServerSearching}
+                      totalCount={laboursQuery.totalCount}
+                    />
                   </div>
 
                   {/* Queued Labours List and Submit Button */}

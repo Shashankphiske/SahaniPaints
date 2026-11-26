@@ -898,17 +898,10 @@ export function MasterPageLayout({
               placeholder={searchPlaceholder}
               value={searchQuery}
               onChange={(e) => handleSearch(e.target.value)}
+              onClear={() => handleSearch("")}
               onKeyDown={handleSearchKeyPress}
               className="pl-9 bg-muted/20 border-border"
             />
-            {searchQuery && (
-              <button
-                onClick={() => handleSearch("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
           </div>
 
           <div className="flex gap-2 w-full md:w-auto shrink-0 justify-end">

@@ -4,6 +4,7 @@ import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -105,7 +106,8 @@ export default function WeeklyDiaryPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
 
-  const { data: laboursRaw } = useMasterData<Labour>("labours");
+  const laboursQuery = useMasterData<Labour>("labours");
+  const laboursRaw = laboursQuery.data;
   const { data: contractorsRaw } = useMasterData<Contractor>("contractors");
 
   const allLabours = useMemo(
@@ -666,18 +668,27 @@ export default function WeeklyDiaryPage() {
           </div>
           {availableLaboursToAdd.length > 0 && (
             <div className="w-full sm:w-64">
-              <select
+              <SearchableSelect
                 value=""
-                onChange={(e) => {
-                  if (e.target.value) addLabourRow(e.target.value);
+                displayValue=""
+                options={availableLaboursToAdd.map((l) => ({
+                  id: l.id,
+                  label: `${l.name} (${l.type})`,
+                }))}
+                placeholder="+ Search & add labour..."
+                inputHeight="h-8"
+                textSize="text-xs"
+                onSearchChange={() => {}}
+                onSelect={(id) => {
+                  if (id) addLabourRow(id);
                 }}
-                className="h-8 px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-primary w-full shadow-sm"
-              >
-                <option value="" disabled>+ Search & add labour...</option>
-                {availableLaboursToAdd.map((l) => (
-                  <option key={l.id} value={l.id}>{l.name} ({l.type})</option>
-                ))}
-              </select>
+                onEnter={(val) => laboursQuery.forceServerSearch(val)}
+                hasMoreBackend={laboursQuery.hasNextPage}
+                onLoadMore={laboursQuery.fetchNextPage}
+                isLoadingMore={laboursQuery.isFetchingNextPage}
+                isSearching={laboursQuery.isServerSearching}
+                totalCount={laboursQuery.totalCount}
+              />
             </div>
           )}
         </CardHeader>
@@ -689,18 +700,27 @@ export default function WeeklyDiaryPage() {
               </div>
               {availableLaboursToAdd.length > 0 && (
                 <div className="w-full sm:w-64">
-                  <select
+                  <SearchableSelect
                     value=""
-                    onChange={(e) => {
-                      if (e.target.value) addLabourRow(e.target.value);
+                    displayValue=""
+                    options={availableLaboursToAdd.map((l) => ({
+                      id: l.id,
+                      label: `${l.name} (${l.type})`,
+                    }))}
+                    placeholder="+ Search & add labour..."
+                    inputHeight="h-8"
+                    textSize="text-xs"
+                    onSearchChange={() => {}}
+                    onSelect={(id) => {
+                      if (id) addLabourRow(id);
                     }}
-                    className="h-8 px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-primary w-full shadow-sm"
-                  >
-                    <option value="" disabled>+ Search & add labour...</option>
-                    {availableLaboursToAdd.map((l) => (
-                      <option key={l.id} value={l.id}>{l.name} ({l.type})</option>
-                    ))}
-                  </select>
+                    onEnter={(val) => laboursQuery.forceServerSearch(val)}
+                    hasMoreBackend={laboursQuery.hasNextPage}
+                    onLoadMore={laboursQuery.fetchNextPage}
+                    isLoadingMore={laboursQuery.isFetchingNextPage}
+                    isSearching={laboursQuery.isServerSearching}
+                    totalCount={laboursQuery.totalCount}
+                  />
                 </div>
               )}
             </div>

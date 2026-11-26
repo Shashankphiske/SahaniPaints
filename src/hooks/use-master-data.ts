@@ -112,7 +112,7 @@ export function useMasterData<T extends { id: string | number }>(
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const effectiveParams = useMemo(() => {
-    const params: Record<string, any> = {};
+    const params: Record<string, any> = { limit: 20 };
 
     if (searchParams) {
       Object.entries(searchParams).forEach(([k, v]) => {
@@ -126,7 +126,7 @@ export function useMasterData<T extends { id: string | number }>(
       if (v) params[k] = v;
     });
 
-    return Object.keys(params).length > 0 ? params : undefined;
+    return params;
   }, [
     JSON.stringify(searchParams),
     activeSearch,
@@ -604,8 +604,14 @@ export function useMasterData<T extends { id: string | number }>(
     return await deleteMutation.mutateAsync(id, options);
   };
 
+  const totalCount: number | undefined = useMemo(() => {
+    const firstPage = infiniteQuery.data?.pages?.[0] as any;
+    return typeof firstPage?.total === "number" ? firstPage.total : undefined;
+  }, [infiniteQuery.data?.pages]);
+
   return {
     data,
+    totalCount,
     isLoading: infiniteQuery.isLoading || isMutating,
     isMutating,
     isFetchingNextPage: infiniteQuery.isFetchingNextPage,

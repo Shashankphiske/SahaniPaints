@@ -780,6 +780,21 @@ export default function ProjectsPage() {
           <CreateProjectForm
             customers={customers}
             products={products}
+            productsFetchNextPage={productsData.fetchNextPage}
+            productsHasNextPage={productsData.hasNextPage}
+            productsIsFetchingNextPage={productsData.isFetchingNextPage}
+            productsIsSearching={productsData.isServerSearching}
+            productsTotalCount={productsData.totalCount}
+            customersFetchNextPage={customersData.fetchNextPage}
+            customersHasNextPage={customersData.hasNextPage}
+            customersIsFetchingNextPage={customersData.isFetchingNextPage}
+            customersIsSearching={customersData.isServerSearching}
+            customersTotalCount={customersData.totalCount}
+            interiorsFetchNextPage={interiorsData.fetchNextPage}
+            interiorsHasNextPage={interiorsData.hasNextPage}
+            interiorsIsFetchingNextPage={interiorsData.isFetchingNextPage}
+            interiorsIsSearching={interiorsData.isServerSearching}
+            interiorsTotalCount={interiorsData.totalCount}
             supervisors={supervisors}
             interiors={interiors}
             onCancel={() => setIsCreating(false)}
@@ -813,9 +828,24 @@ export default function ProjectsPage() {
             fullProject={fullProject}
             loadingDetails={loadingDetails}
             products={products}
+            productsFetchNextPage={productsData.fetchNextPage}
+            productsHasNextPage={productsData.hasNextPage}
+            productsIsFetchingNextPage={productsData.isFetchingNextPage}
+            productsIsSearching={productsData.isServerSearching}
+            productsTotalCount={productsData.totalCount}
             customers={customers}
+            customersFetchNextPage={customersData.fetchNextPage}
+            customersHasNextPage={customersData.hasNextPage}
+            customersIsFetchingNextPage={customersData.isFetchingNextPage}
+            customersIsSearching={customersData.isServerSearching}
+            customersTotalCount={customersData.totalCount}
             supervisors={supervisors}
             interiors={interiors}
+            interiorsFetchNextPage={interiorsData.fetchNextPage}
+            interiorsHasNextPage={interiorsData.hasNextPage}
+            interiorsIsFetchingNextPage={interiorsData.isFetchingNextPage}
+            interiorsIsSearching={interiorsData.isServerSearching}
+            interiorsTotalCount={interiorsData.totalCount}
             setFullProject={setFullProject}
             updateAllCaches={projectsData.updateAllCaches}
             onCreateCustomer={customersData.createAsync}
@@ -843,6 +873,21 @@ export default function ProjectsPage() {
 interface CreateProjectFormProps {
   customers: Customer[];
   products: Product[];
+  productsFetchNextPage?: () => void;
+  productsHasNextPage?: boolean;
+  productsIsFetchingNextPage?: boolean;
+  productsIsSearching?: boolean;
+  productsTotalCount?: number;
+  customersFetchNextPage?: () => void;
+  customersHasNextPage?: boolean;
+  customersIsFetchingNextPage?: boolean;
+  customersIsSearching?: boolean;
+  customersTotalCount?: number;
+  interiorsFetchNextPage?: () => void;
+  interiorsHasNextPage?: boolean;
+  interiorsIsFetchingNextPage?: boolean;
+  interiorsIsSearching?: boolean;
+  interiorsTotalCount?: number;
   supervisors: any[];
   interiors: Interior[];
   onCancel: () => void;
@@ -853,7 +898,33 @@ interface CreateProjectFormProps {
   onSearchInteriors?: (query: string) => void;
 }
 
-function CreateProjectForm({ customers, products, supervisors, interiors, onCancel, onCreateCustomer, onSave, onSearchCustomers, onSearchProducts, onSearchInteriors }: CreateProjectFormProps) {
+function CreateProjectForm({
+  customers,
+  products,
+  productsFetchNextPage,
+  productsHasNextPage,
+  productsIsFetchingNextPage,
+  productsIsSearching,
+  productsTotalCount,
+  customersFetchNextPage,
+  customersHasNextPage,
+  customersIsFetchingNextPage,
+  customersIsSearching,
+  customersTotalCount,
+  interiorsFetchNextPage,
+  interiorsHasNextPage,
+  interiorsIsFetchingNextPage,
+  interiorsIsSearching,
+  interiorsTotalCount,
+  supervisors,
+  interiors,
+  onCancel,
+  onCreateCustomer,
+  onSave,
+  onSearchCustomers,
+  onSearchProducts,
+  onSearchInteriors,
+}: CreateProjectFormProps) {
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
   // Form fields
@@ -864,7 +935,7 @@ function CreateProjectForm({ customers, products, supervisors, interiors, onCanc
   const [supervisorDisplay, setSupervisorDisplay] = useState("");
   const [interiorId, setInteriorId] = useState("");
   const [interiorDisplay, setInteriorDisplay] = useState("");
-  const [projectDate, setProjectDate] = useState("");
+  const [projectDate, setProjectDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [status, setStatus] = useState<any>("PENDING");
   const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
 
@@ -1055,15 +1126,17 @@ function CreateProjectForm({ customers, products, supervisors, interiors, onCanc
                   <SearchableSelect
                     value={customerId}
                     displayValue={customerDisplay}
-                    options={customers
-                      .filter((c) => !customerDisplay || c.name.toLowerCase().includes(customerDisplay.toLowerCase()))
-                      .slice(0, 10)
-                      .map((c) => ({ id: c.id, label: c.name }))}
+                    options={customers.map((c) => ({ id: c.id, label: c.name }))}
                     placeholder="Select customer"
                     onSearchChange={setCustomerDisplay}
                     onSelect={(id, label) => { setCustomerId(id); setCustomerDisplay(label); }}
                     onClear={() => { setCustomerId(""); setCustomerDisplay(""); }}
                     onEnter={(val) => onSearchCustomers?.(val)}
+                    hasMoreBackend={customersHasNextPage}
+                    onLoadMore={customersFetchNextPage}
+                    isLoadingMore={customersIsFetchingNextPage}
+                    isSearching={customersIsSearching}
+                    totalCount={customersTotalCount}
                     required
                   />
                 </div>
@@ -1075,15 +1148,17 @@ function CreateProjectForm({ customers, products, supervisors, interiors, onCanc
                   <SearchableSelect
                     value={interiorId}
                     displayValue={interiorDisplay}
-                    options={interiors
-                      .filter((i) => !interiorDisplay || i.name.toLowerCase().includes(interiorDisplay.toLowerCase()))
-                      .slice(0, 10)
-                      .map((i) => ({ id: i.id, label: i.name }))}
+                    options={interiors.map((i) => ({ id: i.id, label: i.name }))}
                     placeholder="Select interior designer (optional)"
                     onSearchChange={setInteriorDisplay}
                     onSelect={(id, label) => { setInteriorId(id); setInteriorDisplay(label); }}
                     onClear={() => { setInteriorId(""); setInteriorDisplay(""); }}
                     onEnter={(val) => onSearchInteriors?.(val)}
+                    hasMoreBackend={interiorsHasNextPage}
+                    onLoadMore={interiorsFetchNextPage}
+                    isLoadingMore={interiorsIsFetchingNextPage}
+                    isSearching={interiorsIsSearching}
+                    totalCount={interiorsTotalCount}
                   />
                 </div>
 
@@ -1092,10 +1167,7 @@ function CreateProjectForm({ customers, products, supervisors, interiors, onCanc
                   <SearchableSelect
                     value={supervisorId}
                     displayValue={supervisorDisplay}
-                    options={supervisors
-                      .filter((s) => !supervisorDisplay || s.username.toLowerCase().includes(supervisorDisplay.toLowerCase()))
-                      .slice(0, 10)
-                      .map((s) => ({ id: s.id, label: s.username }))}
+                    options={supervisors.map((s) => ({ id: s.id, label: s.username }))}
                     placeholder="Select supervisor"
                     onSearchChange={setSupervisorDisplay}
                     onSelect={(id, label) => { setSupervisorId(id); setSupervisorDisplay(label); }}
@@ -1139,16 +1211,21 @@ function CreateProjectForm({ customers, products, supervisors, interiors, onCanc
                           value={row.productId}
                           displayValue={row._search !== undefined ? row._search : (products.find((p) => p.id === row.productId)?.name || "")}
                           options={(() => {
-                            const display = (row._search !== undefined ? row._search : "").toLowerCase().trim();
-                            const list: { id: string; label: string }[] = [];
-                            for (const [key, prods] of productOptionsMap.entries()) {
-                              if (!display || key.includes(display)) {
-                                const count = prods.length;
-                                const label = count > 1 ? `${prods[0].name} (${count} sizes)` : prods[0].name;
-                                list.push({ id: prods[0].id, label });
-                              }
+                            const list: { id: string; label: string; variants: { id: string; label: string; sublabel?: string }[] }[] = [];
+                            for (const [, prods] of productOptionsMap.entries()) {
+                              const count = prods.length;
+                              const label = count > 1 ? `${prods[0].name} (${count} sizes)` : prods[0].name;
+                              list.push({
+                                id: prods[0].id,
+                                label,
+                                variants: prods.map((p) => ({
+                                  id: p.id,
+                                  label: p.size || "Standard",
+                                  sublabel: p.price ? `₹${Number(p.price).toLocaleString("en-IN")}/pack` : undefined,
+                                })),
+                              });
                             }
-                            return list.slice(0, 15);
+                            return list;
                           })()}
                           placeholder="Choose product"
                           onSearchChange={(query) => handleRowChange(idx, "_search", query)}
@@ -1188,6 +1265,11 @@ function CreateProjectForm({ customers, products, supervisors, interiors, onCanc
                             handleRowChange(idx, "_search", "");
                           }}
                           onEnter={(val) => onSearchProducts?.(val)}
+                          hasMoreBackend={productsHasNextPage}
+                          onLoadMore={productsFetchNextPage}
+                          isLoadingMore={productsIsFetchingNextPage}
+                          isSearching={productsIsSearching}
+                          totalCount={productsTotalCount}
                         />
                         {(() => {
                           const currentProd = products.find((p) => p.id === row.productId);
@@ -1440,9 +1522,24 @@ interface ProjectDetailViewProps {
   fullProject: any | null;
   loadingDetails: boolean;
   products: Product[];
+  productsFetchNextPage?: () => void;
+  productsHasNextPage?: boolean;
+  productsIsFetchingNextPage?: boolean;
+  productsIsSearching?: boolean;
+  productsTotalCount?: number;
   customers: Customer[];
+  customersFetchNextPage?: () => void;
+  customersHasNextPage?: boolean;
+  customersIsFetchingNextPage?: boolean;
+  customersIsSearching?: boolean;
+  customersTotalCount?: number;
   supervisors: any[];
   interiors: Interior[];
+  interiorsFetchNextPage?: () => void;
+  interiorsHasNextPage?: boolean;
+  interiorsIsFetchingNextPage?: boolean;
+  interiorsIsSearching?: boolean;
+  interiorsTotalCount?: number;
   setFullProject: React.Dispatch<React.SetStateAction<any | null>>;
   updateAllCaches: (updatedItem: any) => void;
   onCreateCustomer: (data: Partial<Customer>) => Promise<any>;
@@ -1458,9 +1555,24 @@ function ProjectDetailView({
   fullProject,
   loadingDetails,
   products,
+  productsFetchNextPage,
+  productsHasNextPage,
+  productsIsFetchingNextPage,
+  productsIsSearching,
+  productsTotalCount,
   customers,
+  customersFetchNextPage,
+  customersHasNextPage,
+  customersIsFetchingNextPage,
+  customersIsSearching,
+  customersTotalCount,
   supervisors,
   interiors,
+  interiorsFetchNextPage,
+  interiorsHasNextPage,
+  interiorsIsFetchingNextPage,
+  interiorsIsSearching,
+  interiorsTotalCount,
   setFullProject,
   updateAllCaches,
   onCreateCustomer,
@@ -1597,8 +1709,18 @@ function ProjectDetailView({
             setFullProject={setFullProject}
             updateAllCaches={updateAllCaches}
             customers={customers}
+            customersFetchNextPage={customersFetchNextPage}
+            customersHasNextPage={customersHasNextPage}
+            customersIsFetchingNextPage={customersIsFetchingNextPage}
+            customersIsSearching={customersIsSearching}
+            customersTotalCount={customersTotalCount}
             supervisors={supervisors}
             interiors={interiors}
+            interiorsFetchNextPage={interiorsFetchNextPage}
+            interiorsHasNextPage={interiorsHasNextPage}
+            interiorsIsFetchingNextPage={interiorsIsFetchingNextPage}
+            interiorsIsSearching={interiorsIsSearching}
+            interiorsTotalCount={interiorsTotalCount}
             onCreateCustomer={onCreateCustomer}
             onSearchCustomers={onSearchCustomers}
             onSearchInteriors={onSearchInteriors}
@@ -1618,6 +1740,11 @@ function ProjectDetailView({
             setFullProject={setFullProject}
             updateAllCaches={updateAllCaches}
             products={products}
+            productsFetchNextPage={productsFetchNextPage}
+            productsHasNextPage={productsHasNextPage}
+            productsIsFetchingNextPage={productsIsFetchingNextPage}
+            productsIsSearching={productsIsSearching}
+            productsTotalCount={productsTotalCount}
             onSearchProducts={onSearchProducts}
           />
         </TabsContent>
@@ -1669,15 +1796,46 @@ interface OverviewEditTabProps {
   setFullProject: React.Dispatch<React.SetStateAction<any | null>>;
   updateAllCaches: (updatedItem: any) => void;
   customers: Customer[];
+  customersFetchNextPage?: () => void;
+  customersHasNextPage?: boolean;
+  customersIsFetchingNextPage?: boolean;
+  customersIsSearching?: boolean;
+  customersTotalCount?: number;
   supervisors: any[];
   interiors: Interior[];
+  interiorsFetchNextPage?: () => void;
+  interiorsHasNextPage?: boolean;
+  interiorsIsFetchingNextPage?: boolean;
+  interiorsIsSearching?: boolean;
+  interiorsTotalCount?: number;
   onCreateCustomer: (data: Partial<Customer>) => Promise<any>;
   onSearchCustomers?: (query: string) => void;
   onSearchInteriors?: (query: string) => void;
   onSelectLabour?: (labour: any) => void;
 }
 
-function OverviewEditTab({ fullProject, setFullProject, updateAllCaches, customers, supervisors, interiors, onCreateCustomer, onSearchCustomers, onSearchInteriors, onSelectLabour }: OverviewEditTabProps) {
+function OverviewEditTab({
+  fullProject,
+  setFullProject,
+  updateAllCaches,
+  customers,
+  customersFetchNextPage,
+  customersHasNextPage,
+  customersIsFetchingNextPage,
+  customersIsSearching,
+  customersTotalCount,
+  supervisors,
+  interiors,
+  interiorsFetchNextPage,
+  interiorsHasNextPage,
+  interiorsIsFetchingNextPage,
+  interiorsIsSearching,
+  interiorsTotalCount,
+  onCreateCustomer,
+  onSearchCustomers,
+  onSearchInteriors,
+  onSelectLabour,
+}: OverviewEditTabProps) {
   const { user } = useAuth();
   const [name, setName] = useState(fullProject.name);
   const [customerId, setCustomerId] = useState(fullProject.customerId || "");
@@ -1992,15 +2150,17 @@ function OverviewEditTab({ fullProject, setFullProject, updateAllCaches, custome
             <SearchableSelect
               value={customerId}
               displayValue={customerDisplay}
-              options={customers
-                .filter((c) => !customerDisplay || c.name.toLowerCase().includes(customerDisplay.toLowerCase()))
-                .slice(0, 10)
-                .map((c) => ({ id: c.id, label: c.name }))}
+              options={customers.map((c) => ({ id: c.id, label: c.name }))}
               placeholder="Select customer"
               onSearchChange={setCustomerDisplay}
               onSelect={(id, label) => { setCustomerId(id); setCustomerDisplay(label); }}
               onClear={() => { setCustomerId(""); setCustomerDisplay(""); }}
               onEnter={(val) => onSearchCustomers?.(val)}
+              hasMoreBackend={customersHasNextPage}
+              onLoadMore={customersFetchNextPage}
+              isLoadingMore={customersIsFetchingNextPage}
+              isSearching={customersIsSearching}
+              totalCount={customersTotalCount}
               required
             />
           </div>
@@ -2014,10 +2174,7 @@ function OverviewEditTab({ fullProject, setFullProject, updateAllCaches, custome
             <SearchableSelect
               value={supervisorId}
               displayValue={supervisorDisplay}
-              options={supervisors
-                .filter((s) => !supervisorDisplay || s.username.toLowerCase().includes(supervisorDisplay.toLowerCase()))
-                .slice(0, 10)
-                .map((s) => ({ id: s.id, label: s.username }))}
+              options={supervisors.map((s) => ({ id: s.id, label: s.username }))}
               placeholder="Select supervisor"
               onSearchChange={setSupervisorDisplay}
               onSelect={(id, label) => { setSupervisorId(id); setSupervisorDisplay(label); }}
@@ -2034,14 +2191,17 @@ function OverviewEditTab({ fullProject, setFullProject, updateAllCaches, custome
             <SearchableSelect
               value={interiorId}
               displayValue={interiorDisplay}
-              options={interiors
-                .filter((i) => !interiorDisplay || i.name.toLowerCase().includes(interiorDisplay.toLowerCase()))
-                .map((i) => ({ id: i.id, label: i.name }))}
+              options={interiors.map((i) => ({ id: i.id, label: i.name }))}
               placeholder="Select interior designer (optional)"
               onSearchChange={setInteriorDisplay}
               onSelect={(id, label) => { setInteriorId(id); setInteriorDisplay(label); }}
               onClear={() => { setInteriorId(""); setInteriorDisplay(""); }}
               onEnter={(val) => onSearchInteriors?.(val)}
+              hasMoreBackend={interiorsHasNextPage}
+              onLoadMore={interiorsFetchNextPage}
+              isLoadingMore={interiorsIsFetchingNextPage}
+              isSearching={interiorsIsSearching}
+              totalCount={interiorsTotalCount}
             />
           </div>
 
@@ -2129,10 +2289,26 @@ interface SelectedProductsTabProps {
   setFullProject: React.Dispatch<React.SetStateAction<any | null>>;
   updateAllCaches: (updatedItem: any) => void;
   products: Product[];
+  productsFetchNextPage?: () => void;
+  productsHasNextPage?: boolean;
+  productsIsFetchingNextPage?: boolean;
+  productsIsSearching?: boolean;
+  productsTotalCount?: number;
   onSearchProducts?: (query: string) => void;
 }
 
-function SelectedProductsTab({ fullProject, setFullProject, updateAllCaches, products, onSearchProducts }: SelectedProductsTabProps) {
+function SelectedProductsTab({
+  fullProject,
+  setFullProject,
+  updateAllCaches,
+  products,
+  productsFetchNextPage,
+  productsHasNextPage,
+  productsIsFetchingNextPage,
+  productsIsSearching,
+  productsTotalCount,
+  onSearchProducts,
+}: SelectedProductsTabProps) {
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
   const [rows, setRows] = useState<PaintProductRow[]>([]);
@@ -2462,16 +2638,21 @@ function SelectedProductsTab({ fullProject, setFullProject, updateAllCaches, pro
                           value={row.productId}
                           displayValue={row._search !== undefined ? row._search : (products.find((p) => p.id === row.productId)?.name || "")}
                           options={(() => {
-                            const display = (row._search !== undefined ? row._search : "").toLowerCase().trim();
-                            const list: { id: string; label: string }[] = [];
-                            for (const [key, prods] of productOptionsMap.entries()) {
-                              if (!display || key.includes(display)) {
-                                const count = prods.length;
-                                const label = count > 1 ? `${prods[0].name} (${count} sizes)` : prods[0].name;
-                                list.push({ id: prods[0].id, label });
-                              }
+                            const list: { id: string; label: string; variants: { id: string; label: string; sublabel?: string }[] }[] = [];
+                            for (const [, prods] of productOptionsMap.entries()) {
+                              const count = prods.length;
+                              const label = count > 1 ? `${prods[0].name} (${count} sizes)` : prods[0].name;
+                              list.push({
+                                id: prods[0].id,
+                                label,
+                                variants: prods.map((p) => ({
+                                  id: p.id,
+                                  label: p.size || "Standard",
+                                  sublabel: p.price ? `₹${Number(p.price).toLocaleString("en-IN")}/pack` : undefined,
+                                })),
+                              });
                             }
-                            return list.slice(0, 15);
+                            return list;
                           })()}
                           placeholder="Choose Product"
                           onSearchChange={(query) => handleRowChange(idx, "_search", query)}
@@ -2512,6 +2693,11 @@ function SelectedProductsTab({ fullProject, setFullProject, updateAllCaches, pro
                             handleRowChange(idx, "_search", "");
                           }}
                           onEnter={(val) => onSearchProducts?.(val)}
+                          hasMoreBackend={productsHasNextPage}
+                          onLoadMore={productsFetchNextPage}
+                          isLoadingMore={productsIsFetchingNextPage}
+                          isSearching={productsIsSearching}
+                          totalCount={productsTotalCount}
                         />
                         {(() => {
                           const currentProd = products.find((p) => p.id === row.productId);
@@ -2825,7 +3011,8 @@ function MaterialUsedTab({ projectId, projectProducts, materialLogs, setFullProj
 
   // Log Material Modal (identical pattern to Log Work Dialog Modal)
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
-  const { data: allProductsRaw } = useMasterData<Product>("products");
+  const allProductsQuery = useMasterData<Product>("products");
+  const allProductsRaw = allProductsQuery.data;
   const allProducts = useMemo(() => (Array.isArray(allProductsRaw) ? allProductsRaw : []), [allProductsRaw]);
 
   const [logDate, setLogDate] = useState(() => new Date().toISOString().split("T")[0]);
@@ -2905,27 +3092,18 @@ function MaterialUsedTab({ projectId, projectProducts, materialLogs, setFullProj
 
   // Material options: site allocated products first, then other catalog products
   const productOptions = useMemo(() => {
-    const q = productSearchDisplay.toLowerCase().trim();
     const allocatedProductIds = new Set(
       consolidatedMaterials.map((pp) => pp.productId).filter(Boolean)
     );
 
-    const matched = allProducts.filter((p) => {
-      if (!q) return true;
-      return (
-        p.name?.toLowerCase().includes(q) ||
-        p.brand?.name?.toLowerCase().includes(q)
-      );
-    });
-
     const grouped = new Map<string, Product[]>();
-    for (const p of matched) {
+    for (const p of allProducts) {
       const key = (p.name || "").toLowerCase().trim();
       if (!grouped.has(key)) grouped.set(key, []);
       grouped.get(key)!.push(p);
     }
 
-    const list: { id: string; label: string; isAllocated: boolean; name: string }[] = [];
+    const list: { id: string; label: string; isAllocated: boolean; name: string; variants: { id: string; label: string; sublabel?: string }[] }[] = [];
     for (const [_, prods] of grouped.entries()) {
       const isAllocated = prods.some((p) => allocatedProductIds.has(p.id));
       const count = prods.length;
@@ -2937,6 +3115,11 @@ function MaterialUsedTab({ projectId, projectProducts, materialLogs, setFullProj
         label: `${prods[0].name}${allocSuffix}${countSuffix}${brandSuffix}`,
         isAllocated,
         name: prods[0].name,
+        variants: prods.map((p) => ({
+          id: p.id,
+          label: p.size || "Standard",
+          sublabel: p.price ? `₹${Number(p.price).toLocaleString("en-IN")}/pack` : undefined,
+        })),
       });
     }
 
@@ -2945,8 +3128,8 @@ function MaterialUsedTab({ projectId, projectProducts, materialLogs, setFullProj
       return a.name.localeCompare(b.name);
     });
 
-    return list.slice(0, 30).map((item) => ({ id: item.id, label: item.label }));
-  }, [allProducts, consolidatedMaterials, productSearchDisplay]);
+    return list.map((item) => ({ id: item.id, label: item.label, variants: item.variants }));
+  }, [allProducts, consolidatedMaterials]);
 
   const selectedProductVariations = useMemo(() => {
     if (!matchedProduct) return [];
@@ -3221,6 +3404,12 @@ function MaterialUsedTab({ projectId, projectProducts, materialLogs, setFullProj
                   setSelectedProductId("");
                   setProductSearchDisplay("");
                 }}
+                onEnter={(val) => allProductsQuery.forceServerSearch(val)}
+                hasMoreBackend={allProductsQuery.hasNextPage}
+                onLoadMore={allProductsQuery.fetchNextPage}
+                isLoadingMore={allProductsQuery.isFetchingNextPage}
+                isSearching={allProductsQuery.isServerSearching}
+                totalCount={allProductsQuery.totalCount}
               />
             </div>
 
@@ -4883,7 +5072,8 @@ interface ContractorWorkLedgerTabProps {
 function ContractorWorkLedgerTab({ projectId, contractorWorkLogs, setFullProject }: ContractorWorkLedgerTabProps) {
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
-  const { data: contractorsRaw } = useMasterData<Contractor>("contractors");
+  const contractorsQuery = useMasterData<Contractor>("contractors");
+  const contractorsRaw = contractorsQuery.data;
   const allContractors = useMemo(() => Array.isArray(contractorsRaw) ? contractorsRaw : [], [contractorsRaw]);
 
   const [isOpen, setIsOpen] = useState(contractorWorkLogs.length > 0);
@@ -5134,10 +5324,7 @@ function ContractorWorkLedgerTab({ projectId, contractorWorkLogs, setFullProject
               <SearchableSelect
                 value={selectedContractorId}
                 displayValue={matchedContractor?.name || ""}
-                options={allContractors
-                  .filter((c) => !contractorSearch || c.name.toLowerCase().includes(contractorSearch.toLowerCase()))
-                  .slice(0, 10)
-                  .map((c) => ({ id: c.id, label: c.name }))}
+                options={allContractors.map((c) => ({ id: c.id, label: c.name }))}
                 placeholder="Search contractor..."
                 onSearchChange={setContractorSearch}
                 onSelect={(id) => {
@@ -5147,6 +5334,12 @@ function ContractorWorkLedgerTab({ projectId, contractorWorkLogs, setFullProject
                   setSelectedContractorId("");
                   setContractorSearch("");
                 }}
+                onEnter={(val) => contractorsQuery.forceServerSearch(val)}
+                hasMoreBackend={contractorsQuery.hasNextPage}
+                onLoadMore={contractorsQuery.fetchNextPage}
+                isLoadingMore={contractorsQuery.isFetchingNextPage}
+                isSearching={contractorsQuery.isServerSearching}
+                totalCount={contractorsQuery.totalCount}
               />
             </div>
 
@@ -5630,10 +5823,7 @@ function AreaStatusTab({ projectId }: AreaStatusTabProps) {
               <SearchableSelect
                 value={selectedAreaId}
                 displayValue={areaSearch}
-                options={areas
-                  .filter((a) => !areaSearch || a.name.toLowerCase().includes(areaSearch.toLowerCase()))
-                  .slice(0, 10)
-                  .map((a) => ({ id: a.id, label: a.name }))}
+                options={areas.map((a) => ({ id: a.id, label: a.name }))}
                 placeholder="Search or type room area name..."
                 onSearchChange={setAreaSearch}
                 onSelect={(id, label) => {
@@ -5644,6 +5834,12 @@ function AreaStatusTab({ projectId }: AreaStatusTabProps) {
                   setSelectedAreaId("");
                   setAreaSearch("");
                 }}
+                onEnter={(val) => areasQuery.forceServerSearch(val)}
+                hasMoreBackend={areasQuery.hasNextPage}
+                onLoadMore={areasQuery.fetchNextPage}
+                isLoadingMore={areasQuery.isFetchingNextPage}
+                isSearching={areasQuery.isServerSearching}
+                totalCount={areasQuery.totalCount}
               />
               {areaSearch.trim() && !areas.some((a) => a.name.toLowerCase() === areaSearch.toLowerCase().trim()) && (
                 <button

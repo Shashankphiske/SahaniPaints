@@ -35,7 +35,8 @@ function fmt(n: number) {
 export default function PaymentsPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
-  const { data: projectsRaw } = useMasterData<Project>("projects");
+  const projectsQuery = useMasterData<Project>("projects");
+  const projectsRaw = projectsQuery.data;
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -371,10 +372,7 @@ export default function PaymentsPage() {
               <SearchableSelect
                 value={filterProjectId}
                 displayValue={filterProjectDisplay}
-                options={projectsList
-                  .filter((p) => !filterProjectDisplay || p.name.toLowerCase().includes(filterProjectDisplay.toLowerCase()))
-                  .slice(0, 10)
-                  .map((p) => ({ id: p.id, label: p.name }))}
+                options={projectsList.map((p) => ({ id: p.id, label: p.name }))}
                 placeholder="All Project Sites"
                 allLabel="All Project Sites"
                 onSearchChange={setFilterProjectDisplay}
@@ -386,6 +384,12 @@ export default function PaymentsPage() {
                   setFilterProjectId("");
                   setFilterProjectDisplay("");
                 }}
+                onEnter={(val) => projectsQuery.forceServerSearch(val)}
+                hasMoreBackend={projectsQuery.hasNextPage}
+                onLoadMore={projectsQuery.fetchNextPage}
+                isLoadingMore={projectsQuery.isFetchingNextPage}
+                isSearching={projectsQuery.isServerSearching}
+                totalCount={projectsQuery.totalCount}
                 inputHeight="h-8"
                 textSize="text-xs"
                 className="bg-background"
@@ -512,10 +516,7 @@ export default function PaymentsPage() {
               <SearchableSelect
                 value={projectId}
                 displayValue={projectDisplay}
-                options={projectsList
-                  .filter((p) => !projectDisplay || p.name.toLowerCase().includes(projectDisplay.toLowerCase()))
-                  .slice(0, 10)
-                  .map((p) => ({ id: p.id, label: p.name }))}
+                options={projectsList.map((p) => ({ id: p.id, label: p.name }))}
                 placeholder="Choose project site..."
                 onSearchChange={setProjectDisplay}
                 onSelect={(id, label) => {
@@ -526,6 +527,12 @@ export default function PaymentsPage() {
                   setProjectId("");
                   setProjectDisplay("");
                 }}
+                onEnter={(val) => projectsQuery.forceServerSearch(val)}
+                hasMoreBackend={projectsQuery.hasNextPage}
+                onLoadMore={projectsQuery.fetchNextPage}
+                isLoadingMore={projectsQuery.isFetchingNextPage}
+                isSearching={projectsQuery.isServerSearching}
+                totalCount={projectsQuery.totalCount}
               />
             </div>
 

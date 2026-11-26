@@ -41,7 +41,9 @@ const getAvatarColor = (name: string) => {
 };
 
 export default function SiteColorsPage() {
-  const { data: projectsData, isLoading: loadingProjects } = useMasterData<Project>("projects");
+  const projectsQuery = useMasterData<Project>("projects");
+  const projectsData = projectsQuery.data;
+  const loadingProjects = projectsQuery.isLoading;
   const colorsQuery = useMasterData<Color>("colors");
   const areasQuery = useMasterData<Area>("areas");
   const colorsData = colorsQuery.data;
@@ -131,13 +133,10 @@ export default function SiteColorsPage() {
     setIsDuplicateModalOpen(true);
   };
 
-  // Filter global areas for dropdown selection inside modal
+  // Global areas (full list — modal handles local search & 20-row pagination)
   const filteredGlobalAreas = useMemo(() => {
-    const list = Array.isArray(globalAreasData) ? globalAreasData : [];
-    const term = modalAreaSearch.toLowerCase().trim();
-    if (!term) return list.slice(0, 10);
-    return list.filter((a) => a.name?.toLowerCase().includes(term));
-  }, [globalAreasData, modalAreaSearch]);
+    return Array.isArray(globalAreasData) ? globalAreasData : [];
+  }, [globalAreasData]);
 
   // Create global area inline
   const handleCreateGlobalAreaInline = async (name: string) => {
@@ -555,11 +554,8 @@ export default function SiteColorsPage() {
   // Filter project dropdown list to duplicate from
   const filteredDupSourceProjects = useMemo(() => {
     const list = Array.isArray(projectsData) ? projectsData : [];
-    const term = modalDupProjectSearch.toLowerCase().trim();
-    const otherProjects = list.filter((p) => p.id !== selectedProject?.id);
-    if (!term) return otherProjects.slice(0, 10);
-    return otherProjects.filter((p) => p.name?.toLowerCase().includes(term));
-  }, [projectsData, modalDupProjectSearch, selectedProject]);
+    return list.filter((p) => p.id !== selectedProject?.id);
+  }, [projectsData, selectedProject]);
 
   if (!selectedProject) {
     return (
@@ -879,6 +875,11 @@ export default function SiteColorsPage() {
                   setModalAreaSearch("");
                 }}
                 onEnter={(val) => areasQuery.forceServerSearch(val)}
+                hasMoreBackend={areasQuery.hasNextPage}
+                onLoadMore={areasQuery.fetchNextPage}
+                isLoadingMore={areasQuery.isFetchingNextPage}
+                isSearching={areasQuery.isServerSearching}
+                totalCount={areasQuery.totalCount}
               />
               {modalAreaSearch.trim() && !filteredGlobalAreas.some((a) => a.name.toLowerCase() === modalAreaSearch.toLowerCase().trim()) && (
                 <button
@@ -992,6 +993,12 @@ export default function SiteColorsPage() {
                   setDuplicateSourceProject(null);
                   setModalDupProjectSearch("");
                 }}
+                onEnter={(val) => projectsQuery.forceServerSearch(val)}
+                hasMoreBackend={projectsQuery.hasNextPage}
+                onLoadMore={projectsQuery.fetchNextPage}
+                isLoadingMore={projectsQuery.isFetchingNextPage}
+                isSearching={projectsQuery.isServerSearching}
+                totalCount={projectsQuery.totalCount}
               />
             </div>
 

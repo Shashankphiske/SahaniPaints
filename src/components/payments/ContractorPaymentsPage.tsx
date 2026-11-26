@@ -53,9 +53,12 @@ export interface CombinedCrewPayment {
 export default function ContractorPaymentsPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
-  const { data: projectsRaw } = useMasterData<Project>("projects");
-  const { data: contractorsRaw } = useMasterData<Contractor>("contractors");
-  const { data: laboursRaw } = useMasterData<Labour>("labours");
+  const projectsQuery = useMasterData<Project>("projects");
+  const contractorsQuery = useMasterData<Contractor>("contractors");
+  const laboursQuery = useMasterData<Labour>("labours");
+  const projectsRaw = projectsQuery.data;
+  const contractorsRaw = contractorsQuery.data;
+  const laboursRaw = laboursQuery.data;
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -559,10 +562,7 @@ export default function ContractorPaymentsPage() {
               <SearchableSelect
                 value={filterProjectId}
                 displayValue={filterProjectDisplay}
-                options={projectsList
-                  .filter((p) => !filterProjectDisplay || p.name.toLowerCase().includes(filterProjectDisplay.toLowerCase()))
-                  .slice(0, 10)
-                  .map((p) => ({ id: p.id, label: p.name }))}
+                options={projectsList.map((p) => ({ id: p.id, label: p.name }))}
                 placeholder="All Project Sites"
                 allLabel="All Project Sites"
                 onSearchChange={setFilterProjectDisplay}
@@ -574,6 +574,12 @@ export default function ContractorPaymentsPage() {
                   setFilterProjectId("");
                   setFilterProjectDisplay("");
                 }}
+                onEnter={(val) => projectsQuery.forceServerSearch(val)}
+                hasMoreBackend={projectsQuery.hasNextPage}
+                onLoadMore={projectsQuery.fetchNextPage}
+                isLoadingMore={projectsQuery.isFetchingNextPage}
+                isSearching={projectsQuery.isServerSearching}
+                totalCount={projectsQuery.totalCount}
                 inputHeight="h-8"
                 textSize="text-xs"
                 className="bg-background"
@@ -787,10 +793,7 @@ export default function ContractorPaymentsPage() {
               <SearchableSelect
                 value={payeeId}
                 displayValue={payeeDisplay}
-                options={(payeeType === "CONTRACTOR" ? contractorsList : laboursList)
-                  .filter((item) => !payeeDisplay || item.name.toLowerCase().includes(payeeDisplay.toLowerCase()))
-                  .slice(0, 10)
-                  .map((item) => ({ id: item.id, label: item.name }))}
+                options={(payeeType === "CONTRACTOR" ? contractorsList : laboursList).map((item) => ({ id: item.id, label: item.name }))}
                 placeholder={payeeType === "CONTRACTOR" ? "Choose contractor..." : "Choose labour worker..."}
                 onSearchChange={setPayeeDisplay}
                 onSelect={(id, label) => {
@@ -801,6 +804,16 @@ export default function ContractorPaymentsPage() {
                   setPayeeId("");
                   setPayeeDisplay("");
                 }}
+                onEnter={(val) =>
+                  payeeType === "CONTRACTOR"
+                    ? contractorsQuery.forceServerSearch(val)
+                    : laboursQuery.forceServerSearch(val)
+                }
+                hasMoreBackend={payeeType === "CONTRACTOR" ? contractorsQuery.hasNextPage : laboursQuery.hasNextPage}
+                onLoadMore={payeeType === "CONTRACTOR" ? contractorsQuery.fetchNextPage : laboursQuery.fetchNextPage}
+                isLoadingMore={payeeType === "CONTRACTOR" ? contractorsQuery.isFetchingNextPage : laboursQuery.isFetchingNextPage}
+                isSearching={payeeType === "CONTRACTOR" ? contractorsQuery.isServerSearching : laboursQuery.isServerSearching}
+                totalCount={payeeType === "CONTRACTOR" ? contractorsQuery.totalCount : laboursQuery.totalCount}
               />
             </div>
 
@@ -810,10 +823,7 @@ export default function ContractorPaymentsPage() {
               <SearchableSelect
                 value={projectId}
                 displayValue={projectDisplay}
-                options={projectsList
-                  .filter((p) => !projectDisplay || p.name.toLowerCase().includes(projectDisplay.toLowerCase()))
-                  .slice(0, 10)
-                  .map((p) => ({ id: p.id, label: p.name }))}
+                options={projectsList.map((p) => ({ id: p.id, label: p.name }))}
                 placeholder="Choose project site..."
                 allLabel="No Project (Optional)"
                 onSearchChange={setProjectDisplay}
@@ -825,6 +835,12 @@ export default function ContractorPaymentsPage() {
                   setProjectId("");
                   setProjectDisplay("");
                 }}
+                onEnter={(val) => projectsQuery.forceServerSearch(val)}
+                hasMoreBackend={projectsQuery.hasNextPage}
+                onLoadMore={projectsQuery.fetchNextPage}
+                isLoadingMore={projectsQuery.isFetchingNextPage}
+                isSearching={projectsQuery.isServerSearching}
+                totalCount={projectsQuery.totalCount}
               />
             </div>
 
