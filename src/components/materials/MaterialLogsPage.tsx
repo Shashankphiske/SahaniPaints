@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMasterData } from "@/hooks/use-master-data";
+import { TYPOGRAPHY } from "@/config/typography";
 import { useAuth } from "@/context/AuthContext";
 import { apiRequest } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -651,6 +652,12 @@ export default function MaterialLogsPage() {
                           : "Search product from catalog by name or brand..."
                       }
                       disabled={!selectedProject}
+                      createResource="products"
+                      onCreated={(chosen) => {
+                        setSelectedProductName(chosen.name);
+                        setProductSelectDisplay(chosen.name);
+                        setSelectedVariationId(chosen.id);
+                      }}
                       onSearchChange={setProductSelectDisplay}
                       onSelect={(selectedId) => {
                         const chosen = allProducts.find((p) => p.id === selectedId);
@@ -1206,7 +1213,7 @@ export default function MaterialLogsPage() {
                 <ArrowLeft className="h-4 w-4" />
               </Button>
               <div>
-                <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 font-display">
+                <h1 className={TYPOGRAPHY.pageTitle}>
                   {selectedDetailGroup.projectName}
                 </h1>
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">

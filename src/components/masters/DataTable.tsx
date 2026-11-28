@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger 
 } from "../ui/dropdown-menu";
 import { Button } from "../ui/button";
+import { TYPOGRAPHY } from "@/config/typography";
 
 export interface ColumnDef<T> {
   key: keyof T | string;
@@ -55,16 +56,16 @@ export function DataTable<T extends { id: string | number }>({
 
   return (
     <div className="w-full overflow-x-auto no-scrollbar bg-card border border-border rounded-xl shadow-sm-soft">
-      <table className="w-full min-w-max text-sm">
+      <table className={`w-full min-w-max ${TYPOGRAPHY.tableCell}`}>
         <thead>
           <tr className="border-b bg-muted/50 transition-colors">
             {columns.map((col) => (
-              <th key={col.key.toString()} className="h-12 px-4 text-left font-medium text-muted-foreground select-none">
+              <th key={col.key.toString()} className={`h-12 px-4 text-left select-none ${TYPOGRAPHY.tableHeader}`}>
                 {col.header}
               </th>
             ))}
             {(onEdit || onDelete || onDownload) && (
-              <th className="h-12 px-4 text-right font-medium text-muted-foreground select-none">Actions</th>
+              <th className={`h-12 px-4 text-right select-none ${TYPOGRAPHY.tableHeader}`}>Actions</th>
             )}
           </tr>
         </thead>

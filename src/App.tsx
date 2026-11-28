@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { AuthProvider } from "@/context/AuthContext";
+import { ThemeProvider } from "@/context/ThemeContext";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 
 import LoginPage from "./pages/LoginPage";
@@ -24,7 +25,6 @@ import SalesAssociatePage from "./components/masters/SalesAssociatePage";
 import ColorsPage from "./components/masters/ColorsPage";
 import SiteColorsPage from "./components/masters/SiteColorsPage";
 import LaboursPage from "./components/masters/LaboursPage";
-import AreasPage from "./components/masters/AreasPage";
 import LabourAttendancePage from "./components/attendance/LabourAttendancePage";
 import LabourDailyLogPage from "./components/attendance/LabourDailyLogPage";
 import MaterialLogsPage from "./components/materials/MaterialLogsPage";
@@ -65,13 +65,14 @@ function NotFound() {
 
 export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Sonner position="top-right" richColors />
-        <BrowserRouter>
-          <AuthProvider>
-            <Routes>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <Toaster />
+          <Sonner position="top-right" richColors />
+          <BrowserRouter>
+            <AuthProvider>
+              <Routes>
               {/* Public Auth Routes */}
               <Route path="/login" element={<LoginPage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -124,7 +125,6 @@ export default function App() {
               <Route path="/masters/users" element={<Protected><SalesAssociatePage /></Protected>} />
               <Route path="/masters/colors" element={<Protected><ColorsPage /></Protected>} />
               <Route path="/masters/site-colors" element={<Protected><SiteColorsPage /></Protected>} />
-              <Route path="/masters/areas" element={<Protected><AreasPage /></Protected>} />
               <Route path="/masters/labours" element={<Protected><LaboursPage /></Protected>} />
               <Route path="/masters/contractors" element={<Protected><ContractorsPage /></Protected>} />
               <Route path="/masters/stores" element={<Protected><StoresPage /></Protected>} />
@@ -136,5 +136,6 @@ export default function App() {
         </BrowserRouter>
       </TooltipProvider>
     </QueryClientProvider>
+    </ThemeProvider>
   );
 }

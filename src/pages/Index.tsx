@@ -6,6 +6,7 @@ import { ProjectSection } from "../components/dashboard/ProjectSection";
 import { LowMaterialsSection } from "../components/dashboard/LowMaterialsSection";
 import { CashFlowWidget } from "../components/dashboard/CashFlowWidget";
 import { CardTitle } from "../components/ui/card";
+import { TYPOGRAPHY } from "@/config/typography";
 import { Input } from "../components/ui/input";
 import { Button } from "../components/ui/button";
 import { Loader2, TrendingUp, FolderOpen, IndianRupee, CalendarDays, Clock, ExternalLink } from "lucide-react";
@@ -257,14 +258,14 @@ export default function Index() {
     <DashboardLayout>
       <div className="space-y-8 animate-fade-in">
         <div>
-          <CardTitle className="text-2xl font-bold font-display select-none">Paints Dashboard</CardTitle>
-          <p className="text-sm text-muted-foreground">Welcome to your Paints overview panel</p>
+          <CardTitle className={`${TYPOGRAPHY.pageTitle} select-none`}>Paints Dashboard</CardTitle>
+          <p className={TYPOGRAPHY.mutedContent}>Welcome to your Paints overview panel</p>
         </div>
         <ReportsSection />
-        {isAdmin && <CashFlowWidget />}
         <LowMaterialsSection />
         <ProjectSection />
         <TaskSection />
+        {isAdmin && <CashFlowWidget />}
         <InquirySection />
       </div>
     </DashboardLayout>

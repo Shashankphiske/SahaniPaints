@@ -5,6 +5,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { useMasterData } from "../../hooks/use-master-data";
 import type { Project, ProjectPayment, ContractorPayment, LabourPayment } from "../../types/master";
+import { TYPOGRAPHY } from "@/config/typography";
 
 const fmt = (num: any) => {
   const val = Number(num);
@@ -129,7 +130,7 @@ export function CashFlowWidget() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2.5 border-b border-border/40 gap-3">
           <div className="flex items-center gap-2">
             <Coins className="h-5 w-5 text-indigo-500" />
-            <h3 className="text-base font-bold text-foreground tracking-tight select-none">Weekly Cash Flow Overview</h3>
+            <h3 className={`${TYPOGRAPHY.sectionHeading} select-none`}>Weekly Cash Flow Overview</h3>
           </div>
 
           {/* Calendar Selector Controls */}
@@ -245,7 +246,7 @@ export function CashFlowWidget() {
         <div className="flex items-center justify-between pb-2.5 border-b border-border/40">
           <div className="flex items-center gap-2">
             <Clock className="h-5 w-5 text-rose-500" />
-            <h3 className="text-base font-bold text-foreground tracking-tight select-none">Upcoming Dues</h3>
+            <h3 className={`${TYPOGRAPHY.sectionHeading} select-none`}>Upcoming Dues</h3>
           </div>
           <div className="flex items-baseline gap-0.5 text-rose-600 dark:text-rose-400">
             <IndianRupee className="h-3 w-3 self-center" />

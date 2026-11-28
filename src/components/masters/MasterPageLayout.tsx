@@ -5,6 +5,7 @@ import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "../ui/dialog";
 import { apiRequest } from "../../lib/api";
 import { useToast } from "../../hooks/use-toast";
+import { TYPOGRAPHY } from "@/config/typography";
 
 export interface FilterOption {
   label: string;
@@ -819,7 +820,7 @@ export function MasterPageLayout({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className={titleClassName || (embedded ? "text-sm font-semibold text-slate-800 dark:text-slate-200 select-none" : "text-2xl font-bold font-display text-foreground select-none")}>
+          <h1 className={titleClassName || (embedded ? `${TYPOGRAPHY.subHeading} select-none` : `${TYPOGRAPHY.pageTitle} select-none`)}>
             {title}
           </h1>
         </div>

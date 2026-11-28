@@ -236,7 +236,7 @@ export function DashboardCardDetailsModal({
 
     if (activeTab === "running-projects" || activeTab === "total-value") {
       headers = isAdmin
-        ? ["Project Name", "Customer", "Phone", "Status", "Valuation (₹)", "Paid (₹)", "Due (₹)", "Progress (%)", "Project Date", "Supervisor"]
+        ? ["Project Name", "Customer", "Phone", "Status", "Valuation (₹)", "Received (₹)", "Due (₹)", "Progress (%)", "Project Date", "Supervisor"]
         : ["Project Name", "Customer", "Phone", "Status", "Progress (%)", "Project Date", "Supervisor"];
       rows = displayItems.map((p) => isAdmin ? [
         p.name ?? "",
@@ -271,7 +271,7 @@ export function DashboardCardDetailsModal({
         p.remarks ?? "",
       ]);
     } else if (activeTab === "revenue-due") {
-      headers = ["Project Name", "Customer", "Phone", "Status", "Valuation (₹)", "Paid (₹)", "Outstanding Due (₹)", "Due (%)", "Supervisor"];
+      headers = ["Project Name", "Customer", "Phone", "Status", "Valuation (₹)", "Received (₹)", "Outstanding Due (₹)", "Due (%)", "Supervisor"];
       rows = displayItems.map((p) => [
         p.name ?? "",
         p.customerName ?? "",
@@ -674,7 +674,7 @@ export function DashboardCardDetailsModal({
                         {isAdmin && (
                           <>
                             <th className="py-3 px-4 text-right">Valuation</th>
-                            <th className="py-3 px-4 text-right">Paid</th>
+                            <th className="py-3 px-4 text-right">Received</th>
                             <th className="py-3 px-4 text-right">Due</th>
                           </>
                         )}

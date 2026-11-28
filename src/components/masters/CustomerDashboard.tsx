@@ -1,12 +1,13 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMasterData } from "../../hooks/use-master-data";
 import { useAuth } from "../../context/AuthContext";
 import type { Customer, Project } from "../../types/master";
-import { X } from "lucide-react";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { MasterForm } from "./MasterForm";
 import { DataTable } from "./DataTable";
 import type { ColumnDef } from "./DataTable";
+import { TYPOGRAPHY } from "@/config/typography";
 
 const fmt = (n: number) =>
   `₹${(Number(n) || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
@@ -45,6 +46,7 @@ export default function CustomerDashboard({
   const navigate = useNavigate();
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
   // Fetch projects related to the customer
   const { data: projectData, isLoading: isProjectsLoading } = useMasterData<Project>(
     "projects",
@@ -161,8 +163,8 @@ export default function CustomerDashboard({
         <>
           <div className="flex items-start justify-between">
             <div>
-              <h1 className="text-2xl font-bold font-display text-foreground">{activeCustomer?.name}</h1>
-              <p className="text-sm text-muted-foreground">Detailed Client Ledger & Details</p>
+              <h1 className={TYPOGRAPHY.pageTitle}>{activeCustomer?.name}</h1>
+              <p className={TYPOGRAPHY.mutedContent}>Detailed Client Ledger & Details</p>
             </div>
             <button
               onClick={onBack}
@@ -186,7 +188,7 @@ export default function CustomerDashboard({
 
           {/* Projects List */}
           <div className="bg-card rounded-xl border border-border p-5 shadow-sm-soft space-y-4">
-            <h2 className="text-lg font-bold font-display text-foreground">Active Projects</h2>
+            <h2 className={TYPOGRAPHY.sectionHeading}>Active Projects</h2>
             <DataTable
               columns={columns.filter((c) => isAdmin || (c.key !== "totalAmount" && c.key !== "paid" && c.key !== "due"))}
               data={projects}
@@ -194,17 +196,36 @@ export default function CustomerDashboard({
             />
           </div>
 
-          {/* Customer Profile Editing Form */}
+          {/* Customer Profile Editing Form (Collapsible) */}
           {activeCustomer && (
-            <div className="bg-card rounded-xl border border-border p-5 shadow-sm-soft space-y-4">
-              <h2 className="text-lg font-bold font-display text-foreground">Customer Profile Information</h2>
-              <MasterForm
-                resource="customers"
-                initialData={activeCustomer}
-                editing={true}
-                onSubmit={handleSave || handleCustomerSave}
-                onCancel={onBack}
-              />
+            <div className="bg-card rounded-xl border border-border shadow-sm-soft overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setIsProfileOpen((prev) => !prev)}
+                aria-expanded={isProfileOpen}
+                className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-muted/30 transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <h2 className={TYPOGRAPHY.sectionHeading}>Customer Profile Information</h2>
+                </div>
+                {isProfileOpen ? (
+                  <ChevronUp className="h-5 w-5 text-muted-foreground shrink-0" />
+                ) : (
+                  <ChevronDown className="h-5 w-5 text-muted-foreground shrink-0" />
+                )}
+              </button>
+
+              {isProfileOpen && (
+                <div className="px-5 pb-5 pt-2 border-t border-border/60">
+                  <MasterForm
+                    resource="customers"
+                    initialData={activeCustomer}
+                    editing={true}
+                    onSubmit={handleSave || handleCustomerSave}
+                    onCancel={() => setIsProfileOpen(false)}
+                  />
+                </div>
+              )}
             </div>
           )}
         </>

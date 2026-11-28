@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMasterData } from "../../hooks/use-master-data";
+import { TYPOGRAPHY } from "@/config/typography";
 import { useAuth } from "../../context/AuthContext";
 import { apiRequest } from "../../lib/api";
 import { supabase } from "../../lib/realtime";
@@ -25,6 +26,7 @@ import {
   Users,
   Loader2,
   ChevronDown,
+  ChevronRight,
   Filter,
   ArrowLeft,
 } from "lucide-react";
@@ -36,6 +38,16 @@ const getTodayString = () => {
   const month = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+};
+
+const toDateKey = (dateVal: any): string => {
+  if (!dateVal) return "";
+  if (typeof dateVal === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateVal.trim())) {
+    return dateVal.trim();
+  }
+  const d = new Date(dateVal);
+  if (isNaN(d.getTime())) return "";
+  return d.toISOString().split("T")[0];
 };
 
 const formatDate = (dateStr: any) => {
@@ -72,7 +84,7 @@ export default function LabourAttendancePage() {
   //    does not trigger a full refetch (staleTime = Infinity).
   const { data: attendanceList = [], isLoading: loadingAttendance } = useQuery<LabourAttendance[]>({
     queryKey: ["labour-attendance"],
-    queryFn: () => apiRequest.fetchAll<LabourAttendance>("labour-attendance"),
+    queryFn: () => apiRequest.fetchAll<LabourAttendance>("labour-attendance", { limit: 10000 }),
     staleTime: Infinity,
   });
 
@@ -178,10 +190,7 @@ export default function LabourAttendancePage() {
 
   // Helper: Get occupied shifts for a labour on a specific date across all site attendance records
   const getOccupiedShifts = (labourId: string, dateStr: string) => {
-    const startOfDay = new Date(dateStr);
-    startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date(dateStr);
-    endOfDay.setHours(23, 59, 59, 999);
+    const targetKey = toDateKey(dateStr);
 
     let dayOccupied = false;
     let nightOccupied = false;
@@ -190,8 +199,7 @@ export default function LabourAttendancePage() {
 
     attendanceList.forEach((a) => {
       if (a.labourId !== labourId) return;
-      const aDate = new Date(a.date);
-      if (isNaN(aDate.getTime()) || aDate < startOfDay || aDate > endOfDay) return;
+      if (toDateKey(a.date) !== targetKey) return;
 
       const siteName = a.project?.name || "another site";
       const shiftType = a.workDayType || (Number(a.workDayValue) > 1.0 ? "BOTH" : "DAY");
@@ -409,38 +417,43 @@ export default function LabourAttendancePage() {
       return;
     }
 
-    // Filter past date records from attendanceList
-    const startOfCopy = new Date(copyFromDate);
-    startOfCopy.setHours(0,0,0,0);
-    const endOfCopy = new Date(copyFromDate);
-    endOfCopy.setHours(23,59,59,999);
+    const copyKey = toDateKey(copyFromDate);
 
-    const pastRecords = attendanceList.filter((a) => {
-      const d = new Date(a.date);
-      return a.projectId === selectedProject.id && d >= startOfCopy && d <= endOfCopy;
-    });
+    // Filter past date records from cached attendanceList using canonical date key
+    let pastRecords = attendanceList.filter(
+      (a) => a.projectId === selectedProject.id && toDateKey(a.date) === copyKey
+    );
+
+    // Fallback: fetch directly from backend for this project in case cache lacked older rows
+    if (pastRecords.length === 0) {
+      try {
+        const remoteRecords = await apiRequest.fetchAll<LabourAttendance>("labour-attendance", {
+          projectId: selectedProject.id,
+          limit: 10000,
+        });
+        if (Array.isArray(remoteRecords) && remoteRecords.length > 0) {
+          pastRecords = remoteRecords.filter((a) => toDateKey(a.date) === copyKey);
+        }
+      } catch {
+        // Keep local result if backend fallback fails
+      }
+    }
 
     if (pastRecords.length === 0) {
       toast({
         title: "No source attendance",
-        description: `No attendance logs found for "${formatDate(copyFromDate)}".`,
+        description: `No attendance logs found for ${selectedProject.name} on "${formatDate(copyFromDate)}".`,
         variant: "destructive",
       });
       return;
     }
 
     // Filter out names already marked on the target date
-    const startOfTarget = new Date(currentDate);
-    startOfTarget.setHours(0,0,0,0);
-    const endOfTarget = new Date(currentDate);
-    endOfTarget.setHours(23,59,59,999);
+    const targetKey = toDateKey(currentDate);
 
     const targetLabourIds = new Set(
       attendanceList
-        .filter((a) => {
-          const d = new Date(a.date);
-          return a.projectId === selectedProject.id && d >= startOfTarget && d <= endOfTarget;
-        })
+        .filter((a) => a.projectId === selectedProject.id && toDateKey(a.date) === targetKey)
         .map((a) => a.labourId)
     );
 
@@ -501,6 +514,7 @@ export default function LabourAttendancePage() {
         title: "Attendance copied",
         description: `Successfully copied ${formattedResults.length} labourers' attendance.`,
       });
+      setIsModalOpen(false);
     } catch (err: any) {
       toast({
         title: "Copy operation failed",
@@ -536,14 +550,7 @@ export default function LabourAttendancePage() {
       // Project filter
       if (filterProjectId && a.projectId !== filterProjectId) return false;
       // Date filter
-      if (filterDate) {
-        const start = new Date(filterDate);
-        start.setHours(0,0,0,0);
-        const end = new Date(filterDate);
-        end.setHours(23,59,59,999);
-        const aDate = new Date(a.date);
-        if (aDate < start || aDate > end) return false;
-      }
+      if (filterDate && toDateKey(a.date) !== toDateKey(filterDate)) return false;
       return true;
     });
   }, [attendanceList, filterSearch, filterDate, filterProjectId]);
@@ -553,9 +560,8 @@ export default function LabourAttendancePage() {
     const groups: Record<string, { date: string; projectId: string; projectName: string; records: LabourAttendance[] }> = {};
     
     filteredAttendance.forEach((a) => {
-      const parsedDate = new Date(a.date);
-      if (isNaN(parsedDate.getTime())) return;
-      const dStr = parsedDate.toISOString().split("T")[0];
+      const dStr = toDateKey(a.date);
+      if (!dStr) return;
       const groupKey = `${dStr}_${a.projectId}`;
       if (!groups[groupKey]) {
         groups[groupKey] = {
@@ -592,11 +598,75 @@ export default function LabourAttendancePage() {
   const [showAddCard, setShowAddCard] = useState(false);
   const [showFilterCard, setShowFilterCard] = useState(false);
 
+  const [selectedProjectView, setSelectedProjectView] = useState<{
+    projectId: string;
+    projectName: string;
+  } | null>(null);
+
   const [selectedDetailGroup, setSelectedDetailGroup] = useState<{
     date: string;
     projectId: string;
     projectName: string;
   } | null>(null);
+
+  // Unique projects with nested date-segregated attendance groups
+  const projectGroupedAttendance = useMemo(() => {
+    const map: Record<
+      string,
+      {
+        projectId: string;
+        projectName: string;
+        latestDate: string;
+        totalEntries: number;
+        totalWages: number;
+        dateGroups: typeof groupedAttendance;
+      }
+    > = {};
+
+    groupedAttendance.forEach((g) => {
+      if (!map[g.projectId]) {
+        map[g.projectId] = {
+          projectId: g.projectId,
+          projectName: g.projectName,
+          latestDate: g.date,
+          totalEntries: 0,
+          totalWages: 0,
+          dateGroups: [],
+        };
+      }
+      const bucket = map[g.projectId];
+      bucket.dateGroups.push(g);
+      bucket.totalEntries += g.records.length;
+      bucket.totalWages += g.records.reduce(
+        (sum, r) => sum + Number(r.labour?.paymentPerDay || 0) * Number(r.workDayValue ?? 1.0),
+        0
+      );
+      if (g.date > bucket.latestDate) {
+        bucket.latestDate = g.date;
+      }
+    });
+
+    return Object.values(map).sort((a, b) => b.latestDate.localeCompare(a.latestDate));
+  }, [groupedAttendance]);
+
+  const activeProjectDateGroups = useMemo(() => {
+    if (!selectedProjectView) return [];
+    return groupedAttendance.filter((g) => g.projectId === selectedProjectView.projectId);
+  }, [groupedAttendance, selectedProjectView]);
+
+  const handleOpenProjectView = (p: { projectId: string; projectName: string }) => {
+    setSelectedProjectView(p);
+    setSelectedDetailGroup(null);
+  };
+
+  const handleBackToProjects = () => {
+    setSelectedProjectView(null);
+    setSelectedDetailGroup(null);
+    setSelectedProject(null);
+    setProjectSearch("");
+    setCurrentDate(getTodayString());
+    setTempSelectedLabours([]);
+  };
 
   const handleOpenDetail = (g: { date: string; projectId: string; projectName: string }) => {
     setSelectedDetailGroup(g);
@@ -608,33 +678,31 @@ export default function LabourAttendancePage() {
 
   const handleBackToLedger = () => {
     setSelectedDetailGroup(null);
-    setSelectedProject(null);
-    setProjectSearch("");
-    setCurrentDate(new Date().toISOString().split("T")[0]);
     setTempSelectedLabours([]);
+    if (!selectedProjectView) {
+      setSelectedProject(null);
+      setProjectSearch("");
+      setCurrentDate(getTodayString());
+    }
   };
 
   const activeDetailRecords = useMemo(() => {
     if (!selectedDetailGroup) return [];
-    const start = new Date(selectedDetailGroup.date);
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(selectedDetailGroup.date);
-    end.setHours(23, 59, 59, 999);
+    const targetKey = toDateKey(selectedDetailGroup.date);
 
-    return attendanceList.filter((a) => {
-      const d = new Date(a.date);
-      return a.projectId === selectedDetailGroup.projectId && d >= start && d <= end;
-    });
+    return attendanceList.filter(
+      (a) => a.projectId === selectedDetailGroup.projectId && toDateKey(a.date) === targetKey
+    );
   }, [attendanceList, selectedDetailGroup]);
 
   return (
     <div className="space-y-6 sm:space-y-8 animate-fade-in w-full">
-      {/* Ledger List Mode */}
-      {!selectedDetailGroup && (
+      {/* Level 1: Unique Projects Ledger List Mode */}
+      {!selectedDetailGroup && !selectedProjectView && (
         <div className="space-y-8">
           {/* Page Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/60 dark:border-zinc-800/60 pb-4">
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 font-display flex items-center gap-2.5">
+            <h1 className={`${TYPOGRAPHY.pageTitle} flex items-center gap-2.5`}>
               <ClipboardCheck className="h-8 w-8 text-primary shrink-0" />
               Labour Attendance Ledger
             </h1>
@@ -874,7 +942,7 @@ export default function LabourAttendancePage() {
                     setFilterProjectId("");
                     setFilterProjectDisplay("");
                   }}
-                  className="text-xs font-bold h-10 px-4 hover:bg-slate-100"
+                  className="text-xs font-bold h-10 px-4 hover:bg-slate-100 dark:hover:bg-zinc-800"
                 >
                   Clear Filters
                 </Button>
@@ -884,7 +952,7 @@ export default function LabourAttendancePage() {
 
           {/* Grouped Attendance Table Ledger */}
           <div className="space-y-4">
-            <h3 className="text-xs font-extrabold tracking-widest text-slate-400 dark:text-zinc-650 uppercase flex items-center gap-1.5 select-none">
+            <h3 className="text-xs font-extrabold tracking-widest text-slate-400 dark:text-zinc-500 uppercase flex items-center gap-1.5 select-none">
               <Users className="h-4 w-4" />
               Attendance Sheets Ledger
             </h3>
@@ -901,63 +969,164 @@ export default function LabourAttendancePage() {
                 <table className="w-full min-w-max text-sm">
                   <thead>
                     <tr className="border-b bg-muted/50 transition-colors">
-                      <th className="h-12 px-4 text-left font-medium text-muted-foreground select-none">Date</th>
                       <th className="h-12 px-4 text-left font-medium text-muted-foreground select-none">Project Site</th>
-                      <th className="h-12 px-4 text-center font-medium text-muted-foreground select-none">Labours Present</th>
-                      {isAdmin && <th className="h-12 px-4 text-right font-medium text-muted-foreground select-none">Daily Labor Cost</th>}
+                      <th className="h-12 px-4 text-left font-medium text-muted-foreground select-none">Latest Attendance</th>
+                      <th className="h-12 px-4 text-center font-medium text-muted-foreground select-none">Logged Dates</th>
+                      {isAdmin && <th className="h-12 px-4 text-right font-medium text-muted-foreground select-none">Total Wages</th>}
                       <th className="h-12 px-4 text-center font-medium text-muted-foreground select-none">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {groupedAttendance.length === 0 ? (
+                    {projectGroupedAttendance.length === 0 ? (
                       <tr>
                         <td colSpan={isAdmin ? 5 : 4} className="h-24 text-center text-muted-foreground align-middle">
                           No results found.
                         </td>
                       </tr>
                     ) : (
-                      groupedAttendance.map((g) => {
-                        const totalCost = g.records.reduce((sum, r) => sum + (Number(r.labour?.paymentPerDay || 0) * Number(r.workDayValue ?? 1.0)), 0);
-                        return (
-                          <tr
-                            key={`${g.date}_${g.projectId}`}
-                            className="border-b transition-colors hover:bg-muted/30 cursor-pointer"
-                            onClick={() => handleOpenDetail(g)}
-                          >
-                            <td className="p-4 align-middle">
-                              {formatDate(g.date)}
+                      projectGroupedAttendance.map((p) => (
+                        <tr
+                          key={p.projectId}
+                          className="border-b transition-colors hover:bg-muted/30 cursor-pointer"
+                          onClick={() => handleOpenProjectView({ projectId: p.projectId, projectName: p.projectName })}
+                        >
+                          <td className="p-4 align-middle font-semibold text-foreground">
+                            {p.projectName}
+                          </td>
+                          <td className="p-4 align-middle text-muted-foreground">
+                            {formatDate(p.latestDate)}
+                          </td>
+                          <td className="p-4 align-middle text-center">
+                            <Badge variant="secondary" className="bg-slate-100 dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 font-semibold text-xs px-2.5 py-0.5 rounded-full border border-slate-200/20">
+                              {p.dateGroups.length} {p.dateGroups.length === 1 ? "Date" : "Dates"}
+                            </Badge>
+                          </td>
+                          {isAdmin && (
+                            <td className="p-4 align-middle text-right font-mono font-bold">
+                              ₹{p.totalWages.toLocaleString("en-IN")}
                             </td>
-                            <td className="p-4 align-middle">
-                              {g.projectName}
-                            </td>
-                            <td className="p-4 align-middle text-center">
-                              <Badge variant="secondary" className="bg-slate-100 dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 font-semibold text-xs px-2.5 py-0.5 rounded-full border border-slate-200/20">
-                                {g.records.length} Present
-                              </Badge>
-                            </td>
-                            {isAdmin && (
-                              <td className="p-4 align-middle text-right font-mono font-bold">
-                                ₹{totalCost.toLocaleString("en-IN")}
-                              </td>
-                            )}
-                            <td className="p-4 align-middle text-center" onClick={(e) => e.stopPropagation()}>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleOpenDetail(g)}
-                                className="font-bold text-xs text-primary hover:text-primary hover:bg-primary/5 rounded-lg"
-                              >
-                                View & Mark
-                              </Button>
-                            </td>
-                          </tr>
-                        );
-                      })
+                          )}
+                          <td className="p-4 align-middle text-center" onClick={(e) => e.stopPropagation()}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleOpenProjectView({ projectId: p.projectId, projectName: p.projectName })}
+                              className="font-bold text-xs text-primary hover:text-primary hover:bg-primary/5 rounded-lg inline-flex items-center gap-1"
+                            >
+                              View Dates
+                              <ChevronRight className="h-3.5 w-3.5" />
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
                     )}
                   </tbody>
                 </table>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Level 2: Date-Segregated Attendance List for Selected Project */}
+      {!selectedDetailGroup && selectedProjectView && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/60 dark:border-zinc-800/60 pb-4">
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleBackToProjects}
+                className="h-9 w-9 p-0 rounded-xl"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </Button>
+              <div>
+                <h1 className={TYPOGRAPHY.pageTitle}>
+                  {selectedProjectView.projectName}
+                </h1>
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                  Date-wise Attendance Sheets ({activeProjectDateGroups.length})
+                </p>
+              </div>
+            </div>
+
+            {user?.role === "ADMIN" && (
+              <Button
+                size="sm"
+                className="font-bold h-9"
+                onClick={() =>
+                  handleOpenDetail({
+                    date: getTodayString(),
+                    projectId: selectedProjectView.projectId,
+                    projectName: selectedProjectView.projectName,
+                  })
+                }
+              >
+                <Plus className="h-3.5 w-3.5 mr-1.5" />
+                Mark Today's Attendance
+              </Button>
+            )}
+          </div>
+
+          <div className="w-full overflow-x-auto no-scrollbar bg-card border border-border rounded-xl shadow-sm-soft">
+            <table className="w-full min-w-max text-sm">
+              <thead>
+                <tr className="border-b bg-muted/50 transition-colors">
+                  <th className="h-12 px-4 text-left font-medium text-muted-foreground select-none">Date</th>
+                  <th className="h-12 px-4 text-center font-medium text-muted-foreground select-none">Labours Present</th>
+                  {isAdmin && <th className="h-12 px-4 text-right font-medium text-muted-foreground select-none">Daily Labor Cost</th>}
+                  <th className="h-12 px-4 text-center font-medium text-muted-foreground select-none">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {activeProjectDateGroups.length === 0 ? (
+                  <tr>
+                    <td colSpan={isAdmin ? 4 : 3} className="h-24 text-center text-muted-foreground align-middle">
+                      No attendance sheets logged for this project.
+                    </td>
+                  </tr>
+                ) : (
+                  activeProjectDateGroups.map((g) => {
+                    const totalCost = g.records.reduce(
+                      (sum, r) => sum + Number(r.labour?.paymentPerDay || 0) * Number(r.workDayValue ?? 1.0),
+                      0
+                    );
+                    return (
+                      <tr
+                        key={`${g.date}_${g.projectId}`}
+                        className="border-b transition-colors hover:bg-muted/30 cursor-pointer"
+                        onClick={() => handleOpenDetail(g)}
+                      >
+                        <td className="p-4 align-middle font-semibold text-foreground">
+                          {formatDate(g.date)}
+                        </td>
+                        <td className="p-4 align-middle text-center">
+                          <Badge variant="secondary" className="bg-slate-100 dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 font-semibold text-xs px-2.5 py-0.5 rounded-full border border-slate-200/20">
+                            {g.records.length} Present
+                          </Badge>
+                        </td>
+                        {isAdmin && (
+                          <td className="p-4 align-middle text-right font-mono font-bold">
+                            ₹{totalCost.toLocaleString("en-IN")}
+                          </td>
+                        )}
+                        <td className="p-4 align-middle text-center" onClick={(e) => e.stopPropagation()}>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleOpenDetail(g)}
+                            className="font-bold text-xs text-primary hover:text-primary hover:bg-primary/5 rounded-lg"
+                          >
+                            View & Mark
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
@@ -977,7 +1146,7 @@ export default function LabourAttendancePage() {
                 <ArrowLeft className="h-4 w-4" />
               </Button>
               <div>
-                <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 font-display">
+                <h1 className={TYPOGRAPHY.pageTitle}>
                   {selectedDetailGroup.projectName}
                 </h1>
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
@@ -1104,6 +1273,10 @@ export default function LabourAttendancePage() {
                         label: isAdmin ? `${l.name} (₹${l.paymentPerDay}/day)` : l.name,
                       }))}
                       placeholder="Search by name..."
+                      createResource="labours"
+                      onCreated={(found) => {
+                        if (found?.id) handleQueueLabour(found);
+                      }}
                       onSearchChange={setLabourSearch}
                       onSelect={(id) => {
                         const found = (Array.isArray(laboursData) ? laboursData : []).find((l) => l.id === id);
@@ -1170,7 +1343,7 @@ export default function LabourAttendancePage() {
                                 <select
                                   value={shift}
                                   onChange={(e) => handleUpdateQueueShift(l.id, e.target.value as any)}
-                                  className="h-8 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 dark:text-zinc-350 focus:outline-none focus:ring-0"
+                                  className="h-8 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 dark:text-zinc-300 focus:outline-none focus:ring-0"
                                 >
                                   <option value="DAY" disabled={dayOccupied}>Day (1.0x)</option>
                                   <option value="NIGHT" disabled={nightOccupied}>Night (0.5x)</option>
@@ -1179,7 +1352,7 @@ export default function LabourAttendancePage() {
                                 <button
                                   type="button"
                                   onClick={() => handleRemoveFromQueue(l.id)}
-                                  className="text-slate-400 hover:text-rose-600 p-1 rounded-lg hover:bg-slate-50 transition-colors"
+                                  className="text-slate-400 hover:text-rose-600 p-1 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-900 transition-colors"
                                 >
                                   <X className="h-3.5 w-3.5" />
                                 </button>
@@ -1226,7 +1399,6 @@ export default function LabourAttendancePage() {
                     className="w-full font-bold text-xs bg-slate-50 hover:bg-slate-100 dark:bg-zinc-900 h-9"
                     onClick={() => {
                       handleCopyNames();
-                      setIsModalOpen(false);
                     }}
                     disabled={!copyFromDate}
                   >

@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { FolderOpen, Calendar, User, IndianRupee, Loader2, Search, ExternalLink } from "lucide-react";
 import type { Project } from "../../types/master";
 import { useAuth } from "../../context/AuthContext";
+import { TYPOGRAPHY } from "@/config/typography";
 
 const STATUS_STYLES: Record<string, string> = {
   PENDING: "bg-amber-500/10 text-amber-700 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-300",
@@ -106,7 +107,7 @@ export function ProjectSection() {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-foreground tracking-tight">
+              <h3 className={TYPOGRAPHY.sectionHeading}>
                 Running Projects
               </h3>
               <Badge variant="secondary" className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
@@ -233,7 +234,7 @@ export function ProjectSection() {
                           </div>
                         </div>
                         <div className="flex items-center justify-between p-1.5 px-3 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/40 min-w-0">
-                          <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase tracking-tight shrink-0">Paid</span>
+                          <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase tracking-tight shrink-0">Received</span>
                           <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
                             ₹{fmt(paid)}
                           </span>
@@ -333,7 +334,7 @@ export function ProjectSection() {
                             </div>
                           </div>
                           <div className="flex justify-between">
-                            <span className="text-muted-foreground font-semibold">Amount Paid</span>
+                            <span className="text-muted-foreground font-semibold">Amount Received</span>
                             <span className="font-semibold text-emerald-600 dark:text-emerald-400 flex items-center">
                               <IndianRupee className="h-3.5 w-3.5 shrink-0 mr-0.5" />
                               {fmt(itemPaid)}

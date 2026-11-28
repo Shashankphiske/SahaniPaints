@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { MasterForm } from "../masters/MasterForm";
 import { useMasterData } from "../../hooks/use-master-data";
 import type { Task, Priority, Status } from "../../types/master";
+import { TYPOGRAPHY } from "@/config/typography";
 
 const priorityColors: Record<Priority, string> = {
   HIGH: "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-950/20 dark:text-red-400",
@@ -79,7 +80,7 @@ export function TaskSection() {
     <div className="space-y-3.5 border rounded-xl border-border/80 bg-card p-4 shadow-sm">
       {/* Header */}
       <div className="flex items-center justify-between pb-1 border-b border-border/40">
-        <h3 className="text-base font-bold text-foreground tracking-tight select-none">Active Tasks</h3>
+        <h3 className={`${TYPOGRAPHY.sectionHeading} select-none`}>Active Tasks</h3>
         <Button size="sm" onClick={openCreate} className="h-8 text-xs flex items-center gap-1">
           <Plus className="h-3.5 w-3.5" /> Add Task
         </Button>
@@ -239,40 +240,53 @@ function TaskCard({ task, onView, onEdit, onDelete, onMarkDone }: TaskCardProps)
       onClick={onView}
       className="relative cursor-pointer hover:shadow-md hover:border-primary/20 transition-all duration-200 border border-border"
     >
-      <div
-        className="absolute top-2.5 right-2.5 z-10"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-7 w-7 p-0 rounded-full hover:bg-muted">
-              <MoreVertical className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onClick={onMarkDone}
-              className="text-emerald-600 focus:text-emerald-600 cursor-pointer"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5 mr-2 text-emerald-600" /> Done
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={onEdit}>
-              <Pencil className="h-3.5 w-3.5 mr-2 text-primary" /> Edit
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={onDelete}
-              className="text-destructive focus:text-destructive cursor-pointer"
-            >
-              <Trash2 className="h-3.5 w-3.5 mr-2 text-destructive" /> Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+      <CardContent className="p-4 space-y-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <h4 className="font-bold text-foreground leading-snug break-words text-sm pt-0.5">
+            {task.title}
+          </h4>
 
-      <CardContent className="p-5 pr-10 space-y-3">
-        <h4 className="font-bold text-foreground leading-snug break-words pr-2 text-sm">
-          {task.title}
-        </h4>
+          <div
+            className="flex items-center gap-1 shrink-0"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 px-2.5 text-xs text-emerald-600 border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 dark:border-emerald-800 dark:hover:bg-emerald-950/40 font-medium"
+              onClick={onMarkDone}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+              Done
+            </Button>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-7 w-7 p-0 rounded-full hover:bg-muted">
+                  <MoreVertical className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onClick={onMarkDone}
+                  className="text-emerald-600 focus:text-emerald-600 cursor-pointer"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 mr-2 text-emerald-600" /> Done
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onEdit}>
+                  <Pencil className="h-3.5 w-3.5 mr-2 text-primary" /> Edit
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={onDelete}
+                  className="text-destructive focus:text-destructive cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5 mr-2 text-destructive" /> Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
 
         {task.description && (
           <p className="text-xs text-muted-foreground line-clamp-2">
@@ -307,22 +321,6 @@ function TaskCard({ task, onView, onEdit, onDelete, onMarkDone }: TaskCardProps)
               {task.project.name}
             </span>
           )}
-        </div>
-
-        <div className="pt-1 flex justify-end">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-7 px-2.5 text-xs text-emerald-600 border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 dark:border-emerald-800 dark:hover:bg-emerald-950/40 font-medium"
-            onClick={(e) => {
-              e.stopPropagation();
-              onMarkDone();
-            }}
-          >
-            <CheckCircle2 className="h-3.5 w-3.5 mr-1 text-emerald-600" />
-            Done
-          </Button>
         </div>
       </CardContent>
     </Card>

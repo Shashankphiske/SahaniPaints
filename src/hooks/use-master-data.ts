@@ -112,7 +112,7 @@ export function useMasterData<T extends { id: string | number }>(
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const effectiveParams = useMemo(() => {
-    const params: Record<string, any> = { limit: 20 };
+    const params: Record<string, any> = { limit: _paginated ? 20 : 10000 };
 
     if (searchParams) {
       Object.entries(searchParams).forEach(([k, v]) => {
@@ -131,6 +131,7 @@ export function useMasterData<T extends { id: string | number }>(
     JSON.stringify(searchParams),
     activeSearch,
     JSON.stringify(activeFilters),
+    _paginated,
   ]);
 
   const infiniteQueryKey = [`${resource}_infinite`, effectiveParams];
@@ -164,6 +165,13 @@ export function useMasterData<T extends { id: string | number }>(
       (p: any) => p.records ?? []
     ) ?? [];
   }, [infiniteQuery.data?.pages]);
+
+  // For unpaginated lookups/dropdowns, ensure all pages are loaded into cache
+  useEffect(() => {
+    if (!_paginated && enabled && infiniteQuery.hasNextPage && !infiniteQuery.isFetchingNextPage) {
+      infiniteQuery.fetchNextPage();
+    }
+  }, [_paginated, enabled, infiniteQuery.hasNextPage, infiniteQuery.isFetchingNextPage, infiniteQuery.fetchNextPage]);
 
   const triggerSearch = (term: string, localHits: T[]) => {
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
@@ -324,10 +332,18 @@ export function useMasterData<T extends { id: string | number }>(
         if (!old) return old;
         const updated = {
           ...old,
-          pages: old.pages.map((page: any) => ({
-            ...page,
-            records: (page.records ?? []).filter((item: T) => item.id !== deletedId)
-          }))
+          pages: (old.pages ?? []).map((page: any) => {
+            const prevRecords = page.records ?? [];
+            const nextRecords = prevRecords.filter((item: T) => String(item.id) !== String(deletedId));
+            const removedCount = prevRecords.length - nextRecords.length;
+            return {
+              ...page,
+              records: nextRecords,
+              ...(typeof page.total === "number"
+                ? { total: Math.max(0, page.total - removedCount) }
+                : {}),
+            };
+          })
         };
         console.log("deleteAllCaches new cache state:", updated);
         return updated;
@@ -440,16 +456,18 @@ export function useMasterData<T extends { id: string | number }>(
       apiRequest.update<T>(resource, id, data),
 
     // ── Optimistic: update the cache immediately, before the server responds ──
-    onMutate: (variables) => {
+    onMutate: async (variables) => {
       const sent = variables.data as any;
 
       if (resource === "authorizations") {
+        await queryClient.cancelQueries({ queryKey: ["authorizations_infinite"] });
         // Snapshot current state before optimistic update
         const queries = queryClient.getQueriesData<any>({ queryKey: ["authorizations_infinite"] });
         updateAuthorizationsCache(sent.userId, sent.access || []);
         return { _authSnapshot: queries };
       }
 
+      await queryClient.cancelQueries({ queryKey: [`${resource}_infinite`] });
       // Snapshot all matching query caches before mutating
       const queries = queryClient.getQueriesData<any>({ queryKey: [`${resource}_infinite`] });
       const snapshot = queries.map(([key, val]) => [key, val]);
@@ -499,9 +517,10 @@ export function useMasterData<T extends { id: string | number }>(
     mutationFn: (id: string | number) => apiRequest.delete(resource, id),
 
     // ── Optimistic: remove from cache immediately ──
-    onMutate: (deletedId) => {
+    onMutate: async (deletedId) => {
       if (resource === "authorizations") return {};
 
+      await queryClient.cancelQueries({ queryKey: [`${resource}_infinite`] });
       // Snapshot current cache before deleting
       const queries = queryClient.getQueriesData<any>({ queryKey: [`${resource}_infinite`] });
       const snapshot = queries.map(([key, val]) => [key, val]);

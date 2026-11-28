@@ -678,6 +678,10 @@ export default function WeeklyDiaryPage() {
                 placeholder="+ Search & add labour..."
                 inputHeight="h-8"
                 textSize="text-xs"
+                createResource="labours"
+                onCreated={(l) => {
+                  if (l?.id) addLabourRow(l.id);
+                }}
                 onSearchChange={() => {}}
                 onSelect={(id) => {
                   if (id) addLabourRow(id);
@@ -710,6 +714,10 @@ export default function WeeklyDiaryPage() {
                     placeholder="+ Search & add labour..."
                     inputHeight="h-8"
                     textSize="text-xs"
+                    createResource="labours"
+                    onCreated={(l) => {
+                      if (l?.id) addLabourRow(l.id);
+                    }}
                     onSearchChange={() => {}}
                     onSelect={(id) => {
                       if (id) addLabourRow(id);

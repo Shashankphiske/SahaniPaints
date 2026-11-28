@@ -335,7 +335,7 @@ export default function ContractorDashboard({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Contact Information Card */}
             <div className="bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 p-6 rounded-2xl shadow-sm md:col-span-1 space-y-4">
-              <h3 className="text-xs font-extrabold uppercase text-slate-400 dark:text-zinc-650 tracking-wider flex items-center gap-1.5 select-none">
+              <h3 className="text-xs font-extrabold uppercase text-slate-400 dark:text-zinc-500 tracking-wider flex items-center gap-1.5 select-none">
                 <User size={13} />
                 Contact Info
               </h3>
@@ -360,7 +360,7 @@ export default function ContractorDashboard({
             {isAdmin && (
               <div className="bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 p-6 rounded-2xl shadow-sm md:col-span-2 space-y-4 flex flex-col justify-between">
                 <div>
-                  <h3 className="text-xs font-extrabold uppercase text-slate-400 dark:text-zinc-650 tracking-wider flex items-center gap-1.5 select-none">
+                  <h3 className="text-xs font-extrabold uppercase text-slate-400 dark:text-zinc-500 tracking-wider flex items-center gap-1.5 select-none">
                     <Landmark size={13} />
                     Recent Payout Activities
                   </h3>
@@ -373,7 +373,7 @@ export default function ContractorDashboard({
                       {paymentsList.slice(0, 5).map((p) => (
                         <div key={p.id} className="flex justify-between items-center py-2.5 first:pt-0">
                           <div>
-                            <p className="text-xs font-bold text-slate-800 dark:text-slate-250 truncate">
+                            <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
                               {p.project?.name || "General Payout"}
                             </p>
                             <p className="text-[10px] text-slate-400 font-semibold">

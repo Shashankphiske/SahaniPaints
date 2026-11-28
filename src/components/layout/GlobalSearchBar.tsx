@@ -69,7 +69,6 @@ export function GlobalSearchBar() {
     { id: "page-users", label: "Users & Supervisors", sub: "Manage user logins and roles", category: "page", route: "/masters/users" },
     { id: "page-site-colors", label: "Site Colors Mapping", sub: "Map paint colors to room areas", category: "page", route: "/masters/site-colors" },
     { id: "page-area-status", label: "Area Status / Progress", sub: "Track room-level painting stage progress (putty, primer, coat)", category: "page", route: "/projects?tab=areastatus" },
-    { id: "page-areas", label: "Areas / Rooms", sub: "Configure master list of home area labels", category: "page", route: "/masters/areas" },
     { id: "page-labours", label: "Labours", sub: "Labour force worker roster", category: "page", route: "/masters/labours" },
     { id: "page-contractors", label: "Contractors", sub: "Sub-contractor roster details", category: "page", route: "/masters/contractors" },
     { id: "page-tasks", label: "Tasks & Reminders", sub: "Project reminders & site TODO checklists", category: "page", route: "/tasks" },
@@ -92,8 +91,8 @@ export function GlobalSearchBar() {
       },
       {
         id: `${p.id}-products`,
-        label: `${p.name} - Selected Products`,
-        sub: `Contract product selections for ${p.name}`,
+        label: `${p.name} - Measurements`,
+        sub: `Product measurements & area allocations for ${p.name}`,
         category: "site" as Category,
         route: `/projects?projectId=${p.id}&tab=products`,
       },

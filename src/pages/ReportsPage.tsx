@@ -19,6 +19,7 @@ import { InteriorsReportTab } from "@/components/reports/InteriorsReportTab";
 import { ProductsReportTab } from "@/components/reports/ProductsReportTab";
 import type { ReportFilter } from "@/hooks/use-reports";
 import { useToast } from "@/hooks/use-toast";
+import { TYPOGRAPHY } from "@/config/typography";
 
 export default function ReportsPage() {
   const [activeTab, setActiveTab] = useState<string>("projects");
@@ -74,7 +75,7 @@ export default function ReportsPage() {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-4">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+            <h2 className={`${TYPOGRAPHY.pageTitle} flex items-center gap-2`}>
               <BarChart3 className="h-6 w-6 text-primary" />
               Reports & Business Intelligence
             </h2>

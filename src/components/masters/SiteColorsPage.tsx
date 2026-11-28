@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useMasterData } from "../../hooks/use-master-data";
 import { apiRequest } from "../../lib/api";
+import { TYPOGRAPHY } from "@/config/typography";
 import type { Project, Area, Color, ProjectAreaColor } from "../../types/master";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../ui/card";
 import { Button } from "../ui/button";
@@ -58,7 +59,6 @@ export default function SiteColorsPage() {
 
   // Modal states for mapping colors
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [selectedArea, setSelectedArea] = useState<Area | null>(null);
   const [modalColorName, setModalColorName] = useState("");
   const [modalShade, setModalShade] = useState("");
   const [modalAreaSearch, setModalAreaSearch] = useState("");
@@ -117,7 +117,6 @@ export default function SiteColorsPage() {
   }, [selectedProject]);
 
   const openAddModal = () => {
-    setSelectedArea(null);
     setModalAreaSearch("");
     setModalColorName("");
     setModalShade("");
@@ -133,43 +132,14 @@ export default function SiteColorsPage() {
     setIsDuplicateModalOpen(true);
   };
 
-  // Global areas (full list — modal handles local search & 20-row pagination)
-  const filteredGlobalAreas = useMemo(() => {
-    return Array.isArray(globalAreasData) ? globalAreasData : [];
-  }, [globalAreasData]);
-
-  // Create global area inline
-  const handleCreateGlobalAreaInline = async (name: string) => {
-    if (!name.trim()) return;
-    setCreatingArea(true);
-    try {
-      const created = await apiRequest.create<Area>("areas", { name: name.trim() });
-      const fullCreated = { ...created, name: name.trim() };
-      setSelectedArea(fullCreated);
-      setModalAreaSearch(name.trim());
-      setModalAreaOpen(false);
-      toast({
-        title: "Area created",
-        description: `Created global area "${created.name}".`,
-      });
-    } catch (err: any) {
-      toast({
-        title: "Failed to create area",
-        description: err.message || "An error occurred.",
-        variant: "destructive",
-      });
-    } finally {
-      setCreatingArea(false);
-    }
-  };
-
   // Save color-area mapping to project
   const handleSaveMapping = async () => {
     if (!selectedProject) return;
-    if (!selectedArea) {
+    const areaNameVal = modalAreaSearch.trim();
+    if (!areaNameVal) {
       toast({
         title: "Area required",
-        description: "Please select or create a site room area.",
+        description: "Please enter a room / area name.",
         variant: "destructive",
       });
       return;
@@ -188,6 +158,16 @@ export default function SiteColorsPage() {
 
     setCreatingArea(true);
     try {
+      // Find or create area record by text name
+      let areaRecord: Area | undefined = (Array.isArray(globalAreasData) ? globalAreasData : []).find(
+        (a) => a.name?.toLowerCase().trim() === areaNameVal.toLowerCase()
+      );
+      if (!areaRecord) {
+        const createdArea = await apiRequest.create<Area>("areas", { name: areaNameVal });
+        areaRecord = { ...createdArea, name: createdArea.name || areaNameVal };
+        areasQuery.prependToAllCaches(areaRecord);
+      }
+
       // Find or create color in colors catalog
       let colorRecord: Color | undefined = colorsData?.find(
         (c) =>
@@ -204,12 +184,12 @@ export default function SiteColorsPage() {
 
       // Check duplicate
       const isDuplicate = mappings.some(
-        (m) => m.areaId === selectedArea.id && m.colorId === colorRecord!.id
+        (m) => m.areaId === areaRecord!.id && m.colorId === colorRecord!.id
       );
       if (isDuplicate) {
         toast({
           title: "Mapping already exists",
-          description: `"${colorNameVal}" (${shadeVal}) is already assigned to "${selectedArea.name}".`,
+          description: `"${colorNameVal}" (${shadeVal}) is already assigned to "${areaRecord.name}".`,
           variant: "destructive",
         });
         setCreatingArea(false);
@@ -218,7 +198,7 @@ export default function SiteColorsPage() {
 
       const payload = {
         projectId: selectedProject.id,
-        areaId: selectedArea.id,
+        areaId: areaRecord.id,
         colorId: colorRecord.id,
         description: modalDescription.trim() || null,
       };
@@ -227,10 +207,10 @@ export default function SiteColorsPage() {
       const mappingWithColor: ProjectAreaColor = {
         ...result,
         projectId: selectedProject.id,
-        areaId: selectedArea.id,
+        areaId: areaRecord.id,
         colorId: colorRecord.id,
         description: modalDescription.trim() || null,
-        area: selectedArea,
+        area: areaRecord,
         color: colorRecord,
       };
 
@@ -238,7 +218,7 @@ export default function SiteColorsPage() {
       setIsAddModalOpen(false);
       toast({
         title: "Mapping created",
-        description: `Successfully mapped Color "${colorNameVal}" and Shade "${shadeVal}" to "${selectedArea.name}".`,
+        description: `Successfully mapped Color "${colorNameVal}" and Shade "${shadeVal}" to "${areaRecord.name}".`,
       });
     } catch (err: any) {
       toast({
@@ -563,7 +543,7 @@ export default function SiteColorsPage() {
         {/* Header Section */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1.5">
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 font-display flex items-center gap-2.5">
+            <h1 className={`${TYPOGRAPHY.pageTitle} flex items-center gap-2.5`}>
               <Paintbrush className="h-7 w-7 text-primary animate-pulse" />
               Site Colors Mapping
             </h1>
@@ -576,7 +556,7 @@ export default function SiteColorsPage() {
             <div className="relative w-full max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <Input
-                className="pl-10 rounded-xl border-slate-200 dark:border-zinc-850"
+                className="pl-10 rounded-xl border-slate-200 dark:border-zinc-800"
                 placeholder="Search paint projects by name or customer..."
                 value={projectSearch}
                 onChange={(e) => setProjectSearch(e.target.value)}
@@ -601,7 +581,7 @@ export default function SiteColorsPage() {
               <h3 className="font-extrabold text-slate-800 dark:text-slate-200 text-base tracking-tight">
                 No Projects Found
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-450 max-w-sm">
+              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm">
                 Try searching for a different keyword or add a new project in the projects master database page.
               </p>
             </div>
@@ -742,7 +722,7 @@ export default function SiteColorsPage() {
           </CardHeader>
           <CardContent className="p-14 text-center flex flex-col items-center justify-center space-y-3.5">
             <div className="h-12 w-12 rounded-full bg-slate-100 dark:bg-zinc-950 flex items-center justify-center">
-              <Paintbrush className="h-5 w-5 text-slate-400 dark:text-zinc-650 animate-pulse" />
+              <Paintbrush className="h-5 w-5 text-slate-400 dark:text-zinc-500 animate-pulse" />
             </div>
             <div className="space-y-1">
               <p className="font-bold text-slate-700 dark:text-slate-300 text-sm">
@@ -851,45 +831,17 @@ export default function SiteColorsPage() {
           </DialogHeader>
 
           <div className="space-y-5 pt-3 overflow-visible">
-            {/* Select Area Dropdown */}
+            {/* Area Name Input */}
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest block">
-                Select Area *
+                Room / Area Name *
               </label>
-              <SearchableSelect
-                value={selectedArea?.id || ""}
-                displayValue={modalAreaSearch}
-                options={filteredGlobalAreas.map((a) => ({ id: a.id, label: a.name }))}
-                placeholder="Type to search or select global area..."
-                onSearchChange={(val) => {
-                  setModalAreaSearch(val);
-                  if (!val) setSelectedArea(null);
-                }}
-                onSelect={(id, label) => {
-                  const area = globalAreasData?.find((a) => a.id === id);
-                  setSelectedArea(area || null);
-                  setModalAreaSearch(label);
-                }}
-                onClear={() => {
-                  setSelectedArea(null);
-                  setModalAreaSearch("");
-                }}
-                onEnter={(val) => areasQuery.forceServerSearch(val)}
-                hasMoreBackend={areasQuery.hasNextPage}
-                onLoadMore={areasQuery.fetchNextPage}
-                isLoadingMore={areasQuery.isFetchingNextPage}
-                isSearching={areasQuery.isServerSearching}
-                totalCount={areasQuery.totalCount}
+              <Input
+                className="rounded-xl border-slate-200 dark:border-zinc-800 text-sm font-semibold"
+                placeholder="e.g. Living Room, Master Bedroom"
+                value={modalAreaSearch}
+                onChange={(e) => setModalAreaSearch(e.target.value)}
               />
-              {modalAreaSearch.trim() && !filteredGlobalAreas.some((a) => a.name.toLowerCase() === modalAreaSearch.toLowerCase().trim()) && (
-                <button
-                  type="button"
-                  onClick={() => handleCreateGlobalAreaInline(modalAreaSearch)}
-                  className="mt-1 text-xs text-primary font-bold flex items-center gap-1 hover:underline text-left focus:outline-none"
-                >
-                  <Plus className="h-3.5 w-3.5 mr-0.5" /> Create global area: "{modalAreaSearch}"
-                </button>
-              )}
             </div>
 
             {/* Direct Color & Compulsory Shade Inputs */}

@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMasterData } from "@/hooks/use-master-data";
+import { TYPOGRAPHY } from "@/config/typography";
 import { useAuth } from "@/context/AuthContext";
 import { apiRequest } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -356,11 +357,11 @@ export default function WastageMaterialLogsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-foreground flex items-center gap-2.5">
+          <h1 className={`${TYPOGRAPHY.pageTitle} flex items-center gap-2.5`}>
             <PackageMinus className="h-6 w-6 text-rose-500" />
             <span>Wastage Material Logs</span>
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className={`${TYPOGRAPHY.mutedContent} mt-0.5`}>
             Monitor and record damaged, spoiled, or wasted paint & material inventory on site.
           </p>
         </div>
@@ -437,6 +438,13 @@ export default function WastageMaterialLogsPage() {
                     options={productOptions}
                     placeholder={fetchingProject ? "Loading site products..." : "Search product or type material name..."}
                     inputHeight="h-10"
+                    createResource="products"
+                    onCreated={(prod) => {
+                      setSelectedProductId(prod.id);
+                      setMaterialName(prod.name);
+                      if (prod.size) setShade(prod.size);
+                      setProductFilter("");
+                    }}
                     onSearchChange={(q) => {
                       setProductFilter(q);
                       setMaterialName(q);
@@ -729,7 +737,7 @@ export default function WastageMaterialLogsPage() {
                     <TableCell className="font-bold text-xs">
                       {log.projectName || log.project?.name || "—"}
                     </TableCell>
-                    <TableCell className="font-semibold text-xs text-indigo-650 dark:text-indigo-400">
+                    <TableCell className="font-semibold text-xs text-indigo-600 dark:text-indigo-400">
                       {log.material}
                     </TableCell>
                     <TableCell className="font-medium text-xs text-slate-800 dark:text-slate-200">

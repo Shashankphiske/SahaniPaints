@@ -1,11 +1,13 @@
 import { useState, useMemo } from "react";
 import { DashboardLayout } from "../components/layout/DashboardLayout";
 import { useMasterData } from "../hooks/use-master-data";
-import { ArrowLeft, Check, Loader2, Pencil, Trash2, X } from "lucide-react";
+import { ArrowLeft, Check, Loader2, Moon, Pencil, Sun, Trash2, X } from "lucide-react";
+import { useTheme } from "../context/ThemeContext";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { cn } from "../lib/utils";
+import { TYPOGRAPHY } from "@/config/typography";
 
 interface User {
   id: string;
@@ -286,6 +288,7 @@ function UserDetailPage({
 }
 
 export default function SettingsPage() {
+  const { theme, isDark, toggleTheme } = useTheme();
   const userRawData = useMasterData<User>("users");
   const authRawData = useMasterData<Authorization>("authorizations");
 
@@ -492,10 +495,47 @@ export default function SettingsPage() {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold font-display text-foreground select-none">System Settings</h1>
-          <p className="text-sm text-muted-foreground">Manage accounts and role settings</p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className={`${TYPOGRAPHY.pageTitle} select-none`}>System Settings</h1>
+            <p className={TYPOGRAPHY.mutedContent}>Manage accounts and role settings</p>
+          </div>
         </div>
+
+        {/* Appearance / Theme Card */}
+        <div className="bg-card border border-border rounded-xl shadow-sm-soft px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              {isDark ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
+            </div>
+            <div>
+              <p className={TYPOGRAPHY.subHeading}>Appearance</p>
+              <p className={TYPOGRAPHY.label}>
+                Current theme: <span className="font-semibold text-foreground capitalize">{theme} Mode</span>
+              </p>
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={toggleTheme}
+            className="flex items-center gap-2 self-start sm:self-auto"
+          >
+            {isDark ? (
+              <>
+                <Sun className="h-4 w-4 text-amber-500" />
+                Switch to Light Mode
+              </>
+            ) : (
+              <>
+                <Moon className="h-4 w-4 text-indigo-500" />
+                Switch to Dark Mode
+              </>
+            )}
+          </Button>
+        </div>
+
         {content()}
       </div>
 

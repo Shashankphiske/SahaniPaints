@@ -114,7 +114,7 @@ export function ProjectsReportTab({ filter }: { filter?: ReportFilter }) {
                 <th className="px-3.5 py-2.5">Status</th>
                 <th className="px-3.5 py-2.5 text-right">Total Value</th>
                 <th className="px-3.5 py-2.5 text-right">Project Cost</th>
-                <th className="px-3.5 py-2.5 text-right">Paid</th>
+                <th className="px-3.5 py-2.5 text-right">Received</th>
                 <th className="px-3.5 py-2.5 text-right">Due</th>
               </tr>
             </thead>

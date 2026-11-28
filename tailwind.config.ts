@@ -20,6 +20,15 @@ export default {
         mono: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
         code: ['JetBrains Mono', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
       },
+      fontSize: {
+        'page-title': ['var(--font-size-page-title)', { lineHeight: '2rem', letterSpacing: '-0.02em' }],
+        'section-heading': ['var(--font-size-section-heading)', { lineHeight: '1.625rem', letterSpacing: '-0.015em' }],
+        'sub-heading': ['var(--font-size-sub-heading)', { lineHeight: '1.375rem', letterSpacing: '-0.01em' }],
+        'content': ['var(--font-size-content)', { lineHeight: '1.375rem' }],
+        'label': ['var(--font-size-label)', { lineHeight: '1rem' }],
+        'caption': ['var(--font-size-caption)', { lineHeight: '0.9375rem' }],
+        'stat': ['var(--font-size-stat)', { lineHeight: '1.75rem', letterSpacing: '-0.02em' }],
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

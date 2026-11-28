@@ -10,7 +10,6 @@ export const ROUTE_ACCESS_MAP: Record<string, string> = {
   "/masters/users": "sales-associate",
   "/masters/colors": "site-colors",
   "/masters/site-colors": "site-colors",
-  "/masters/areas": "site-colors",
   "/masters/labours": "labours",
   "/masters/contractors": "labours",
   "/masters/stores": "stores",

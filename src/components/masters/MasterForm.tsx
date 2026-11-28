@@ -209,6 +209,10 @@ export function MasterForm({
         }
       }
       
+      if ((resource === "labours" || resource === "contractors") && !formattedData.type) {
+        formattedData.type = "WEEKLY";
+      }
+
       setFormData(formattedData);
 
       // Initialize search query labels for existing records
@@ -268,13 +272,13 @@ export function MasterForm({
     setErrors({});
   }, [initialData, resource]);
 
-  // Load relation data for tasks form
+  // Load relation data for tasks & products form
   useEffect(() => {
     if (resource === "tasks") {
       setLoadingOptions(true);
       Promise.all([
-        apiRequest.fetchAll("projects").catch(() => []),
-        apiRequest.fetchAll("users").catch(() => []),
+        apiRequest.fetchAll("projects", { limit: 10000 }).catch(() => []),
+        apiRequest.fetchAll("users", { limit: 10000 }).catch(() => []),
       ])
         .then(([projects, users]) => {
           setProjectsList(projects);
@@ -283,7 +287,7 @@ export function MasterForm({
         .finally(() => setLoadingOptions(false));
     } else if (resource === "products") {
       setLoadingOptions(true);
-      apiRequest.fetchAll("brands")
+      apiRequest.fetchAll("brands", { limit: 10000 })
         .then((brands) => {
           setBrandsList(brands);
         })

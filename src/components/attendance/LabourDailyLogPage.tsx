@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef } from "react";
 import { useMasterData } from "../../hooks/use-master-data";
 import { useAuth } from "../../context/AuthContext";
+import { TYPOGRAPHY } from "@/config/typography";
 import type { Labour, Project, LabourAttendance } from "../../types/master";
 import { Card } from "../ui/card";
 import { Badge } from "../ui/badge";
@@ -183,11 +184,11 @@ export default function LabourDailyLogPage() {
       {/* Header section with Date Picker */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50 flex items-center gap-2">
+          <h1 className={`${TYPOGRAPHY.pageTitle} flex items-center gap-2`}>
             <Activity className="h-6 w-6 text-blue-600" />
             Labour Daily Allocation & Log
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
+          <p className={`${TYPOGRAPHY.mutedContent} mt-1`}>
             Track daily attendance, present/absent statuses, and site allocations. Click any summary card to view detailed drill-down lists.
           </p>
         </div>
@@ -354,7 +355,7 @@ export default function LabourDailyLogPage() {
 
                     <div className="p-3 border-t bg-slate-50/30 dark:bg-zinc-900/5 flex items-center justify-between text-xs">
                       <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Site Workforce</span>
-                      <span className="font-extrabold text-blue-600 dark:text-blue-450 bg-blue-50 dark:bg-blue-950/20 px-2 py-0.5 rounded-md border border-blue-200/20">
+                      <span className="font-extrabold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/20 px-2 py-0.5 rounded-md border border-blue-200/20">
                         {attendants.length} Present
                       </span>
                     </div>
@@ -428,7 +429,7 @@ export default function LabourDailyLogPage() {
                     <div className="min-w-0 pr-2">
                       <p className="text-xs font-bold text-slate-900 dark:text-zinc-100 truncate">{labour.name || "Worker"}</p>
                       {isPresent && project ? (
-                        <p className="text-[10px] text-blue-600 dark:text-blue-450 font-bold flex items-center gap-0.5 mt-0.5 truncate">
+                        <p className="text-[10px] text-blue-600 dark:text-blue-400 font-bold flex items-center gap-0.5 mt-0.5 truncate">
                           <MapPin className="h-3 w-3 shrink-0" />
                           {project.name}
                         </p>
@@ -442,12 +443,12 @@ export default function LabourDailyLogPage() {
 
                     <div className="shrink-0 flex items-center gap-1.5">
                       {isPresent ? (
-                        <Badge className="bg-emerald-50 hover:bg-emerald-50 text-emerald-700 border-emerald-200/50 dark:bg-emerald-950/20 dark:text-emerald-450 dark:border-emerald-900 text-[9px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5">
+                        <Badge className="bg-emerald-50 hover:bg-emerald-50 text-emerald-700 border-emerald-200/50 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-900 text-[9px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5">
                           <UserCheck className="h-3 w-3" />
                           Present
                         </Badge>
                       ) : (
-                        <Badge className="bg-rose-50 hover:bg-rose-50 text-rose-700 border-rose-200/50 dark:bg-rose-950/20 dark:text-rose-450 dark:border-rose-900 text-[9px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5">
+                        <Badge className="bg-rose-50 hover:bg-rose-50 text-rose-700 border-rose-200/50 dark:bg-rose-950/20 dark:text-rose-400 dark:border-rose-900 text-[9px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5">
                           <UserX className="h-3 w-3" />
                           Absent
                         </Badge>

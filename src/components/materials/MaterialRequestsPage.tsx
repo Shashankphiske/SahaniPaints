@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useMasterData } from "@/hooks/use-master-data";
 import { apiRequest } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -106,8 +107,9 @@ export const parseRequestItems = (rawMaterial: string, rawQuantity?: string): Pa
 export default function MaterialRequestsPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
+  const queryClient = useQueryClient();
 
-  const { data: requestsRaw, isLoading, create, update, remove } = useMasterData<LowMaterial>("low-materials");
+  const { data: requestsRaw, isLoading, createAsync, update, remove } = useMasterData<LowMaterial>("low-materials");
   const projectsData = useMasterData<Project>("projects");
   const productsData = useMasterData<Product>("products");
 
@@ -246,14 +248,11 @@ export default function MaterialRequestsPage() {
     let completed = 0;
 
     validRequests.forEach((r) => {
-      const isCompleted = Boolean(r.approved && r.delivered);
-      if (isCompleted) {
-        completed++;
-      } else {
-        active++;
-        if (!r.approved) pendingApproval++;
-        if (!r.delivered) pendingDelivery++;
-      }
+      const isFullyDone = Boolean(r.approved && r.delivered);
+      if (!isFullyDone) active++;
+      if (!r.approved) pendingApproval++;
+      if (!r.delivered) pendingDelivery++;
+      if (r.delivered) completed++;
     });
 
     return { active, pendingApproval, pendingDelivery, completed, total: validRequests.length };
@@ -261,12 +260,12 @@ export default function MaterialRequestsPage() {
 
   const filteredRequests = useMemo(() => {
     return validRequests.filter((r) => {
-      const isCompleted = Boolean(r.approved && r.delivered);
+      const isFullyDone = Boolean(r.approved && r.delivered);
 
-      if (statusFilter === "active" && isCompleted) return false;
-      if (statusFilter === "pending_approval" && (r.approved || isCompleted)) return false;
-      if (statusFilter === "pending_delivery" && (r.delivered || isCompleted)) return false;
-      if (statusFilter === "completed" && !isCompleted) return false;
+      if (statusFilter === "active" && isFullyDone) return false;
+      if (statusFilter === "pending_approval" && r.approved) return false;
+      if (statusFilter === "pending_delivery" && r.delivered) return false;
+      if (statusFilter === "completed" && !r.delivered) return false;
 
       const projName = r.project?.name || "";
       const matName = r.material || "";
@@ -344,7 +343,7 @@ export default function MaterialRequestsPage() {
           : validItems.map((item, i) => `${i + 1}. ${item.quantity.trim()}`).join("\n");
 
       // Create a SINGLE record containing all requested materials as a package
-      await create({
+      await createAsync({
         projectId: selectedProjectId,
         _projectName: projectDisplay,
         material: finalMaterialString,
@@ -353,6 +352,7 @@ export default function MaterialRequestsPage() {
         approved: false,
         delivered: false,
       } as any);
+      queryClient.invalidateQueries({ queryKey: ["low-materials_infinite"] });
 
       toast({
         title: "Material Request Submitted",
@@ -374,19 +374,43 @@ export default function MaterialRequestsPage() {
   };
 
   const handleApprove = (req: LowMaterial) => {
-    update({
-      id: req.id,
-      data: { approved: true } as any,
-    });
-    toast({ title: "Request Approved", description: "Office approval recorded." });
+    update(
+      {
+        id: req.id,
+        data: { approved: true } as any,
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: ["low-materials_infinite"] });
+          toast({ title: "Request Approved", description: "Office approval recorded." });
+        },
+      }
+    );
   };
 
   const handleDeliver = (req: LowMaterial) => {
-    update({
-      id: req.id,
-      data: { delivered: true } as any,
+    update(
+      {
+        id: req.id,
+        data: { delivered: true } as any,
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: ["low-materials_infinite"] });
+          toast({ title: "Request Delivered", description: "Material marked as delivered." });
+        },
+      }
+    );
+  };
+
+  const handleDelete = (req: LowMaterial) => {
+    if (!window.confirm("Are you sure you want to delete this material request?")) return;
+    remove(req.id, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ["low-materials_infinite"] });
+        toast({ title: "Request Removed", description: "Material request deleted." });
+      },
     });
-    toast({ title: "Request Delivered", description: "Material marked as delivered." });
   };
 
   return (
@@ -530,6 +554,15 @@ export default function MaterialRequestsPage() {
                             options={getProductOptionsForRow(item.productFilter)}
                             placeholder={fetchingProject ? "Loading..." : "Search product / material"}
                             inputHeight="h-10"
+                            createResource="products"
+                            onCreated={(prod) => {
+                              updateItemRow(item.id, {
+                                selectedProductId: prod.id,
+                                materialName: prod.name,
+                                shade: prod.size || item.shade,
+                                productFilter: "",
+                              });
+                            }}
                             onSearchChange={(q) => {
                               updateItemRow(item.id, {
                                 productFilter: q,
@@ -751,13 +784,13 @@ export default function MaterialRequestsPage() {
             />
           </div>
 
-          <div className="flex items-center gap-1 self-end sm:self-auto bg-slate-100 dark:bg-zinc-850 p-1 rounded-lg border border-slate-200/60 dark:border-zinc-750">
+          <div className="flex items-center gap-1 self-end sm:self-auto bg-slate-100 dark:bg-zinc-900 p-1 rounded-lg border border-slate-200/60 dark:border-zinc-800">
             <Button
               type="button"
               size="sm"
               variant={viewMode === "cards" ? "secondary" : "ghost"}
               onClick={() => setViewMode("cards")}
-              className={`h-7 px-2.5 text-xs font-bold gap-1.5 ${viewMode === "cards" ? "bg-white dark:bg-zinc-900 shadow-xs" : ""}`}
+              className={`h-7 px-2.5 text-xs font-bold gap-1.5 ${viewMode === "cards" ? "bg-white dark:bg-zinc-950 text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
               <span>Cards</span>
@@ -767,7 +800,7 @@ export default function MaterialRequestsPage() {
               size="sm"
               variant={viewMode === "table" ? "secondary" : "ghost"}
               onClick={() => setViewMode("table")}
-              className={`h-7 px-2.5 text-xs font-bold gap-1.5 ${viewMode === "table" ? "bg-white dark:bg-zinc-900 shadow-xs" : ""}`}
+              className={`h-7 px-2.5 text-xs font-bold gap-1.5 ${viewMode === "table" ? "bg-white dark:bg-zinc-950 text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
             >
               <TableIcon className="h-3.5 w-3.5" />
               <span>Table</span>
@@ -809,12 +842,7 @@ export default function MaterialRequestsPage() {
                         <Button
                           size="icon"
                           variant="ghost"
-                          onClick={() => {
-                            if (window.confirm("Are you sure you want to delete this material request?")) {
-                              remove(req.id);
-                              toast({ title: "Request Removed", description: "Material request deleted." });
-                            }
-                          }}
+                          onClick={() => handleDelete(req)}
                           className="h-7 w-7 text-muted-foreground/50 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 shrink-0 -mr-1 -mt-1"
                           title="Delete Request"
                         >
@@ -844,7 +872,7 @@ export default function MaterialRequestsPage() {
                         {requestItems.map((item) => (
                           <div
                             key={item.index}
-                            className="bg-white dark:bg-zinc-850 p-2 rounded-md border border-slate-200/60 dark:border-zinc-700/60 text-xs space-y-1"
+                            className="bg-white dark:bg-zinc-900 p-2 rounded-md border border-slate-200/60 dark:border-zinc-700/60 text-xs space-y-1"
                           >
                             <div className="flex items-start justify-between gap-1.5">
                               <span className="font-bold text-foreground line-clamp-2 leading-snug">
@@ -914,8 +942,8 @@ export default function MaterialRequestsPage() {
                             variant="outline"
                             className={`text-[9px] font-bold px-2 py-0.5 rounded-md border ${
                               req.delivered
-                                ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200"
-                                : "bg-slate-100 dark:bg-zinc-800 text-slate-500 border-slate-200"
+                                ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800/50"
+                                : "bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400 border-slate-200 dark:border-zinc-700"
                             }`}
                           >
                             {req.delivered ? "Delivered" : "Pending"}
@@ -993,8 +1021,8 @@ export default function MaterialRequestsPage() {
                             variant="outline"
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                               req.approved
-                                ? "bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-450 border-emerald-200"
-                                : "bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-450 border-amber-200"
+                                ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/50"
+                                : "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/50"
                             }`}
                           >
                             {req.approved ? "Approved" : "Pending"}
@@ -1004,7 +1032,7 @@ export default function MaterialRequestsPage() {
                               size="sm"
                               variant="ghost"
                               onClick={() => handleApprove(req)}
-                              className="h-6 text-[10px] text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 font-bold px-2"
+                              className="h-6 text-[10px] text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 font-bold px-2"
                             >
                               Approve
                             </Button>
@@ -1017,8 +1045,8 @@ export default function MaterialRequestsPage() {
                             variant="outline"
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                               req.delivered
-                                ? "bg-blue-50 dark:bg-blue-950/20 text-blue-700 dark:text-blue-450 border-blue-200"
-                                : "bg-slate-50 dark:bg-zinc-900 text-slate-500 border-slate-200"
+                                ? "bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800/50"
+                                : "bg-slate-50 dark:bg-zinc-900 text-slate-500 dark:text-zinc-400 border-slate-200 dark:border-zinc-800"
                             }`}
                           >
                             {req.delivered ? "Delivered" : "Pending"}
@@ -1028,7 +1056,7 @@ export default function MaterialRequestsPage() {
                               size="sm"
                               variant="ghost"
                               onClick={() => handleDeliver(req)}
-                              className="h-6 text-[10px] text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-bold px-2"
+                              className="h-6 text-[10px] text-blue-600 dark:text-blue-400 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950/30 font-bold px-2"
                             >
                               Mark Delivered
                             </Button>
@@ -1039,13 +1067,8 @@ export default function MaterialRequestsPage() {
                         <Button
                           size="icon"
                           variant="ghost"
-                          onClick={() => {
-                            if (window.confirm("Are you sure you want to delete this request?")) {
-                              remove(req.id);
-                              toast({ title: "Request Removed", description: "Material request deleted." });
-                            }
-                          }}
-                          className="h-8 w-8 text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                          onClick={() => handleDelete(req)}
+                          className="h-8 w-8 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>

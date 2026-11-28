@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMasterData } from "../../hooks/use-master-data";
+import { TYPOGRAPHY } from "@/config/typography";
 import { apiRequest } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 import { Button } from "../ui/button";
@@ -270,7 +271,7 @@ export default function PaymentsPage() {
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+          <h1 className={`${TYPOGRAPHY.pageTitle} flex items-center gap-2`}>
             <Coins className="h-6 w-6 text-primary" />
             Project Payments Received
           </h1>

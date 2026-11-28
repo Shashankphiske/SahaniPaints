@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useMasterData } from "../hooks/use-master-data";
 import { getResourceChannel } from "../lib/realtime";
 import { useAuth } from "../context/AuthContext";
+import { TYPOGRAPHY } from "@/config/typography";
 import { apiRequest } from "../lib/api";
 import type { Project, Customer, Product, Labour, LabourAttendance, LabourPayment, Contractor, ContractorWorkLog, ProjectAreaColor, Area, Color, LowMaterial, Interior } from "../types/master";
 import LabourDashboard from "../components/masters/LabourDashboard";
@@ -35,10 +36,10 @@ import {
   TrendingUp,
   Hammer,
   ClipboardCheck,
-  DollarSign,
   PackageCheck,
   PackagePlus,
   ChevronDown,
+  ChevronUp,
   ChevronRight,
   LayoutGrid,
   List,
@@ -52,6 +53,7 @@ import {
   MapPin,
   CheckCircle2,
   Edit,
+  Pencil,
   Award,
 } from "lucide-react";
 import TasksPage from "./TasksPage";
@@ -432,7 +434,7 @@ export default function ProjectsPage() {
       {!isCreating && !viewingProject && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 font-display flex items-center gap-2">
+            <h1 className={`${TYPOGRAPHY.pageTitle} flex items-center gap-2`}>
               <FolderOpen className="h-7 w-7 text-primary" />
               Paints Projects
             </h1>
@@ -601,7 +603,7 @@ export default function ProjectsPage() {
                                 {project.supervisor?.username ? (
                                   <span className="text-primary font-bold">{project.supervisor.username}</span>
                                 ) : (
-                                  <span className="text-red-500 font-semibold bg-red-50 dark:bg-red-950/20 px-1.5 py-0.5 rounded border border-red-150">No Supervisor</span>
+                                  <span className="text-red-500 font-semibold bg-red-50 dark:bg-red-950/20 px-1.5 py-0.5 rounded border border-red-200 dark:border-red-900/50">No Supervisor</span>
                                 )}
                               </span>
                             </div>
@@ -642,7 +644,7 @@ export default function ProjectsPage() {
                               </div>
                             </div>
                             <div className="flex items-center justify-between p-1.5 px-3 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/40 min-w-0">
-                              <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase tracking-tight shrink-0">Paid</span>
+                              <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase tracking-tight shrink-0">Received</span>
                               <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
                                 ₹{fmt(paid)}
                               </span>
@@ -1080,7 +1082,7 @@ function CreateProjectForm({
           <ArrowLeft className="h-4.5 w-4.5" />
         </Button>
         <div>
-          <h2 className="text-lg font-bold font-display text-slate-800 dark:text-slate-200">New Painting Project</h2>
+          <h2 className={TYPOGRAPHY.sectionHeading}>New Painting Project</h2>
         </div>
       </div>
 
@@ -1128,6 +1130,7 @@ function CreateProjectForm({
                     displayValue={customerDisplay}
                     options={customers.map((c) => ({ id: c.id, label: c.name }))}
                     placeholder="Select customer"
+                    createResource="customers"
                     onSearchChange={setCustomerDisplay}
                     onSelect={(id, label) => { setCustomerId(id); setCustomerDisplay(label); }}
                     onClear={() => { setCustomerId(""); setCustomerDisplay(""); }}
@@ -1150,6 +1153,7 @@ function CreateProjectForm({
                     displayValue={interiorDisplay}
                     options={interiors.map((i) => ({ id: i.id, label: i.name }))}
                     placeholder="Select interior designer (optional)"
+                    createResource="interiors"
                     onSearchChange={setInteriorDisplay}
                     onSelect={(id, label) => { setInteriorId(id); setInteriorDisplay(label); }}
                     onClear={() => { setInteriorId(""); setInteriorDisplay(""); }}
@@ -1169,6 +1173,9 @@ function CreateProjectForm({
                     displayValue={supervisorDisplay}
                     options={supervisors.map((s) => ({ id: s.id, label: s.username }))}
                     placeholder="Select supervisor"
+                    createResource="users"
+                    createLabel="Supervisor"
+                    createInitialData={{ role: "SUPERVISOR" }}
                     onSearchChange={setSupervisorDisplay}
                     onSelect={(id, label) => { setSupervisorId(id); setSupervisorDisplay(label); }}
                     onClear={() => { setSupervisorId(""); setSupervisorDisplay(""); }}
@@ -1228,6 +1235,20 @@ function CreateProjectForm({
                             return list;
                           })()}
                           placeholder="Choose product"
+                          createResource="products"
+                          onCreated={(prod) => {
+                            const packSizeL = getProductSizeInLitres(prod.size);
+                            const perLitrePrice = packSizeL > 0 ? Number(prod.price) / packSizeL : Number(prod.price);
+                            const coverage = row.unit === "sq.ft" ? Number(prod.coverageSqFt) : Number(prod.coverageRnFt);
+                            const computedRate = coverage && coverage > 0 ? parseFloat((perLitrePrice / coverage).toFixed(2)) : 0;
+                            setRows((prev) =>
+                              prev.map((r, i) =>
+                                i === idx
+                                  ? { ...r, productId: prod.id, _search: prod.name, rate: computedRate }
+                                  : r
+                              )
+                            );
+                          }}
                           onSearchChange={(query) => handleRowChange(idx, "_search", query)}
                           onSelect={(id, label) => {
                             const cleanName = label.replace(/\s*\(.*?sizes?\)$/, "").trim();
@@ -1656,7 +1677,7 @@ function ProjectDetailView({
           </Button>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-2xl font-bold font-display text-slate-800 dark:text-slate-200">
+              <h2 className={TYPOGRAPHY.pageTitle}>
                 {fullProject.name}
               </h2>
               <Badge variant="outline" className={`${STATUS_STYLES[fullProject.status]} font-bold`}>
@@ -1680,7 +1701,7 @@ function ProjectDetailView({
             Area Status
           </TabsTrigger>
           <TabsTrigger value="products" className="rounded-lg text-xs font-bold py-1.5 px-3">
-            Selected Products
+            Measurements
           </TabsTrigger>
           {user?.role === "ADMIN" && (
             <TabsTrigger value="quotation" className="rounded-lg text-xs font-bold py-1.5 px-3">
@@ -1725,6 +1746,8 @@ function ProjectDetailView({
             onSearchCustomers={onSearchCustomers}
             onSearchInteriors={onSearchInteriors}
             onSelectLabour={setSelectedLabour}
+            onOpenPayments={() => handleTabChange("payments")}
+            onOpenProducts={() => handleTabChange("products")}
           />
         </TabsContent>
 
@@ -1812,6 +1835,8 @@ interface OverviewEditTabProps {
   onSearchCustomers?: (query: string) => void;
   onSearchInteriors?: (query: string) => void;
   onSelectLabour?: (labour: any) => void;
+  onOpenPayments?: () => void;
+  onOpenProducts?: () => void;
 }
 
 function OverviewEditTab({
@@ -1835,6 +1860,8 @@ function OverviewEditTab({
   onSearchCustomers,
   onSearchInteriors,
   onSelectLabour,
+  onOpenPayments,
+  onOpenProducts,
 }: OverviewEditTabProps) {
   const { user } = useAuth();
   const [name, setName] = useState(fullProject.name);
@@ -1856,6 +1883,7 @@ function OverviewEditTab({
   const [status, setStatus] = useState<any>(fullProject.status);
   const [saving, setSaving] = useState(false);
   const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
+  const [isGeneralDetailsOpen, setIsGeneralDetailsOpen] = useState(false);
 
   const todaysProgress = useMemo(() => {
     const now = new Date();
@@ -1985,10 +2013,9 @@ function OverviewEditTab({
               <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
                 Today's Site Activity & Progress
               </h3>
-              <p className="text-[11px] text-muted-foreground">Real-time summary of operations logged today</p>
             </div>
           </div>
-          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-350 bg-slate-100 dark:bg-zinc-900 px-2 py-0.5 rounded border border-slate-200 dark:border-zinc-800 uppercase tracking-wider font-mono">
+          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-zinc-900 px-2 py-0.5 rounded border border-slate-200 dark:border-zinc-800 uppercase tracking-wider font-mono">
             {new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
           </span>
         </div>
@@ -2052,7 +2079,7 @@ function OverviewEditTab({
         <div className="bg-white dark:bg-zinc-950 p-5 rounded-xl border border-slate-200/80 dark:border-zinc-800/80 shadow-sm-soft">
           <div className="flex flex-col gap-1 border-b border-slate-100 dark:border-zinc-900 pb-2 mb-3">
             <div className="flex items-center gap-2 text-primary">
-              <DollarSign className="h-5 w-5" />
+              <IndianRupee className="h-5 w-5" />
               <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                 Payments Overview
               </h3>
@@ -2064,24 +2091,40 @@ function OverviewEditTab({
                 label: "Total Project Value",
                 value: fmt(Number(fullProject.agreedPrice || fullProject.totalAmount || 0)),
                 accent: "bg-blue-500",
+                clickable: false,
               },
               {
                 label: "Payment Received",
                 value: fmt(Number(fullProject.paid || 0)),
                 accent: "bg-emerald-500",
+                clickable: true,
               },
               {
                 label: "Due",
                 value: fmt(Math.max(0, Number(fullProject.agreedPrice || fullProject.totalAmount) - Number(fullProject.paid || 0))),
                 accent: "bg-rose-500",
+                clickable: true,
               },
-            ].map(({ label, value, accent }) => (
-              <div key={label} className="flex items-center border border-border rounded-lg p-3 bg-muted/10">
-                <div className={`w-1 h-8 rounded-full mr-3 ${accent}`} />
-                <p className="text-xs font-semibold text-muted-foreground flex-1">{label}</p>
-                <p className="text-sm font-bold text-foreground">₹{value}</p>
-              </div>
-            ))}
+            ].map(({ label, value, accent, clickable }) =>
+              clickable ? (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={onOpenPayments}
+                  className="flex items-center border border-border rounded-lg p-3 bg-muted/10 hover:bg-muted/30 hover:border-primary/40 transition-colors text-left cursor-pointer"
+                >
+                  <div className={`w-1 h-8 rounded-full mr-3 ${accent}`} />
+                  <p className="text-xs font-semibold text-muted-foreground flex-1">{label}</p>
+                  <p className="text-sm font-bold text-foreground">₹{value}</p>
+                </button>
+              ) : (
+                <div key={label} className="flex items-center border border-border rounded-lg p-3 bg-muted/10">
+                  <div className={`w-1 h-8 rounded-full mr-3 ${accent}`} />
+                  <p className="text-xs font-semibold text-muted-foreground flex-1">{label}</p>
+                  <p className="text-sm font-bold text-foreground">₹{value}</p>
+                </div>
+              )
+            )}
           </div>
         </div>
       )}
@@ -2117,130 +2160,161 @@ function OverviewEditTab({
 
       {/* 6. Measurements Section */}
       <div className="bg-white dark:bg-zinc-950 p-5 rounded-xl border border-slate-200/80 dark:border-zinc-800/80 shadow-sm-soft">
-        <MeasurementsTab projectProducts={fullProject.projectProducts || []} />
+        <MeasurementsTab
+          projectProducts={fullProject.projectProducts || []}
+          onEdit={onOpenProducts}
+        />
       </div>
 
-      {/* 7. General Details (others remaining) */}
-      <form onSubmit={handleUpdate} className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-white dark:bg-zinc-950 p-4 sm:p-5 rounded-xl border border-slate-200/80 dark:border-zinc-800/80 shadow-sm-soft">
-          <div className="space-y-1.5 sm:col-span-2 lg:col-span-2">
-            <div className="h-6 flex items-center">
-              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                Project / Site Name *
-              </span>
-            </div>
-            <Input value={name} onChange={(e) => setName(e.target.value)} required />
+      {/* 7. General Details (others remaining - collapsible) */}
+      <div className="bg-white dark:bg-zinc-950 rounded-xl border border-slate-200/80 dark:border-zinc-800/80 shadow-sm-soft overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setIsGeneralDetailsOpen((prev) => !prev)}
+          aria-expanded={isGeneralDetailsOpen}
+          className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-muted/30 transition-colors"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <h3 className={TYPOGRAPHY.subHeading}>Project / Site Details</h3>
+            <span className="text-xs text-muted-foreground truncate">
+              ({fullProject.name})
+            </span>
           </div>
+          {isGeneralDetailsOpen ? (
+            <ChevronUp className="h-5 w-5 text-muted-foreground shrink-0" />
+          ) : (
+            <ChevronDown className="h-5 w-5 text-muted-foreground shrink-0" />
+          )}
+        </button>
 
-          <div className="space-y-1.5 col-span-1">
-            <div className="h-6 flex items-center justify-between">
-              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                Customer *
-              </span>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="h-5 w-5 rounded-full hover:bg-slate-100 dark:hover:bg-zinc-800"
-                onClick={() => setIsCustomerModalOpen(true)}
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-            <SearchableSelect
-              value={customerId}
-              displayValue={customerDisplay}
-              options={customers.map((c) => ({ id: c.id, label: c.name }))}
-              placeholder="Select customer"
-              onSearchChange={setCustomerDisplay}
-              onSelect={(id, label) => { setCustomerId(id); setCustomerDisplay(label); }}
-              onClear={() => { setCustomerId(""); setCustomerDisplay(""); }}
-              onEnter={(val) => onSearchCustomers?.(val)}
-              hasMoreBackend={customersHasNextPage}
-              onLoadMore={customersFetchNextPage}
-              isLoadingMore={customersIsFetchingNextPage}
-              isSearching={customersIsSearching}
-              totalCount={customersTotalCount}
-              required
-            />
-          </div>
+        {isGeneralDetailsOpen && (
+          <form onSubmit={handleUpdate} className="border-t border-slate-100 dark:border-zinc-900">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 sm:p-5">
+              <div className="space-y-1.5 sm:col-span-2 lg:col-span-2">
+                <div className="h-6 flex items-center">
+                  <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                    Project / Site Name *
+                  </span>
+                </div>
+                <Input value={name} onChange={(e) => setName(e.target.value)} required />
+              </div>
 
-          <div className="space-y-1.5 col-span-1">
-            <div className="h-6 flex items-center">
-              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                Supervisor
-              </span>
-            </div>
-            <SearchableSelect
-              value={supervisorId}
-              displayValue={supervisorDisplay}
-              options={supervisors.map((s) => ({ id: s.id, label: s.username }))}
-              placeholder="Select supervisor"
-              onSearchChange={setSupervisorDisplay}
-              onSelect={(id, label) => { setSupervisorId(id); setSupervisorDisplay(label); }}
-              onClear={() => { setSupervisorId(""); setSupervisorDisplay(""); }}
-            />
-          </div>
+              <div className="space-y-1.5 col-span-1">
+                <div className="h-6 flex items-center justify-between">
+                  <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                    Customer *
+                  </span>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="h-5 w-5 rounded-full hover:bg-slate-100 dark:hover:bg-zinc-800"
+                    onClick={() => setIsCustomerModalOpen(true)}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+                <SearchableSelect
+                  value={customerId}
+                  displayValue={customerDisplay}
+                  options={customers.map((c) => ({ id: c.id, label: c.name }))}
+                  placeholder="Select customer"
+                  createResource="customers"
+                  onSearchChange={setCustomerDisplay}
+                  onSelect={(id, label) => { setCustomerId(id); setCustomerDisplay(label); }}
+                  onClear={() => { setCustomerId(""); setCustomerDisplay(""); }}
+                  onEnter={(val) => onSearchCustomers?.(val)}
+                  hasMoreBackend={customersHasNextPage}
+                  onLoadMore={customersFetchNextPage}
+                  isLoadingMore={customersIsFetchingNextPage}
+                  isSearching={customersIsSearching}
+                  totalCount={customersTotalCount}
+                  required
+                />
+              </div>
 
-          <div className="space-y-1.5 col-span-1">
-            <div className="h-6 flex items-center">
-              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                <Award className="h-3.5 w-3.5 text-primary" /> Interior Designer
-              </span>
-            </div>
-            <SearchableSelect
-              value={interiorId}
-              displayValue={interiorDisplay}
-              options={interiors.map((i) => ({ id: i.id, label: i.name }))}
-              placeholder="Select interior designer (optional)"
-              onSearchChange={setInteriorDisplay}
-              onSelect={(id, label) => { setInteriorId(id); setInteriorDisplay(label); }}
-              onClear={() => { setInteriorId(""); setInteriorDisplay(""); }}
-              onEnter={(val) => onSearchInteriors?.(val)}
-              hasMoreBackend={interiorsHasNextPage}
-              onLoadMore={interiorsFetchNextPage}
-              isLoadingMore={interiorsIsFetchingNextPage}
-              isSearching={interiorsIsSearching}
-              totalCount={interiorsTotalCount}
-            />
-          </div>
+              <div className="space-y-1.5 col-span-1">
+                <div className="h-6 flex items-center">
+                  <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                    Supervisor
+                  </span>
+                </div>
+                <SearchableSelect
+                  value={supervisorId}
+                  displayValue={supervisorDisplay}
+                  options={supervisors.map((s) => ({ id: s.id, label: s.username }))}
+                  placeholder="Select supervisor"
+                  createResource="users"
+                  createLabel="Supervisor"
+                  createInitialData={{ role: "SUPERVISOR" }}
+                  onSearchChange={setSupervisorDisplay}
+                  onSelect={(id, label) => { setSupervisorId(id); setSupervisorDisplay(label); }}
+                  onClear={() => { setSupervisorId(""); setSupervisorDisplay(""); }}
+                />
+              </div>
 
-          <div className="space-y-1.5 col-span-1 lg:col-span-2">
-            <div className="h-6 flex items-center">
-              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                Deadline Date
-              </span>
-            </div>
-            <Input type="date" value={projectDate} onChange={(e) => setProjectDate(e.target.value)} />
-          </div>
+              <div className="space-y-1.5 col-span-1">
+                <div className="h-6 flex items-center">
+                  <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                    <Award className="h-3.5 w-3.5 text-primary" /> Interior Designer
+                  </span>
+                </div>
+                <SearchableSelect
+                  value={interiorId}
+                  displayValue={interiorDisplay}
+                  options={interiors.map((i) => ({ id: i.id, label: i.name }))}
+                  placeholder="Select interior designer (optional)"
+                  createResource="interiors"
+                  onSearchChange={setInteriorDisplay}
+                  onSelect={(id, label) => { setInteriorId(id); setInteriorDisplay(label); }}
+                  onClear={() => { setInteriorId(""); setInteriorDisplay(""); }}
+                  onEnter={(val) => onSearchInteriors?.(val)}
+                  hasMoreBackend={interiorsHasNextPage}
+                  onLoadMore={interiorsFetchNextPage}
+                  isLoadingMore={interiorsIsFetchingNextPage}
+                  isSearching={interiorsIsSearching}
+                  totalCount={interiorsTotalCount}
+                />
+              </div>
 
-          <div className="space-y-1.5 col-span-1 lg:col-span-2">
-            <div className="h-6 flex items-center">
-              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                Status
-              </span>
-            </div>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as any)}
-              className="flex h-10 w-full rounded-md border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus-visible:outline-none"
-            >
-              <option value="PENDING">Pending</option>
-              <option value="ACTIVE">Active</option>
-              <option value="GOODS_PENDING">Goods Pending</option>
-              <option value="GOODS_COMPLETE">Goods Complete</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="DEFAULTER">Defaulter</option>
-            </select>
-          </div>
+              <div className="space-y-1.5 col-span-1 lg:col-span-2">
+                <div className="h-6 flex items-center">
+                  <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                    Deadline Date
+                  </span>
+                </div>
+                <Input type="date" value={projectDate} onChange={(e) => setProjectDate(e.target.value)} />
+              </div>
 
-          <div className="flex justify-end pt-2 col-span-1 sm:col-span-2 lg:col-span-4 border-t border-slate-100 dark:border-zinc-900 mt-2">
-            <Button type="submit" disabled={saving} size="sm" className="font-bold">
-              {saving ? "Saving Details..." : "Save Details"}
-            </Button>
-          </div>
-        </div>
-      </form>
+              <div className="space-y-1.5 col-span-1 lg:col-span-2">
+                <div className="h-6 flex items-center">
+                  <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                    Status
+                  </span>
+                </div>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as any)}
+                  className="flex h-10 w-full rounded-md border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus-visible:outline-none"
+                >
+                  <option value="PENDING">Pending</option>
+                  <option value="ACTIVE">Active</option>
+                  <option value="GOODS_PENDING">Goods Pending</option>
+                  <option value="GOODS_COMPLETE">Goods Complete</option>
+                  <option value="COMPLETED">Completed</option>
+                  <option value="DEFAULTER">Defaulter</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end pt-2 col-span-1 sm:col-span-2 lg:col-span-4 border-t border-slate-100 dark:border-zinc-900 mt-2">
+                <Button type="submit" disabled={saving} size="sm" className="font-bold">
+                  {saving ? "Saving Details..." : "Save Details"}
+                </Button>
+              </div>
+            </div>
+          </form>
+        )}
+      </div>
 
       {/* Create customer modal */}
       <Dialog open={isCustomerModalOpen} onOpenChange={setIsCustomerModalOpen}>
@@ -2582,8 +2656,8 @@ function SelectedProductsTab({
       setIsDirty(false);
 
       toast({
-        title: "Selected Products Saved",
-        description: "Contract product selections have been successfully updated.",
+        title: "Measurements Saved",
+        description: "Product measurements have been successfully updated.",
       });
     } catch (err: any) {
       toast({
@@ -2602,7 +2676,7 @@ function SelectedProductsTab({
         <CardHeader className="p-5 pb-3 border-b border-slate-100 dark:border-zinc-900 bg-slate-50/50 dark:bg-zinc-900/10 flex flex-row items-center justify-between overflow-visible">
           <div>
             <CardTitle className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-              Selected Products
+              Measurements
             </CardTitle>
           </div>
           <Button
@@ -2655,6 +2729,22 @@ function SelectedProductsTab({
                             return list;
                           })()}
                           placeholder="Choose Product"
+                          createResource="products"
+                          onCreated={(prod) => {
+                            const packSizeL = getProductSizeInLitres(prod.size);
+                            const perLitrePrice = packSizeL > 0 ? Number(prod.price) / packSizeL : Number(prod.price);
+                            const coverage = row.unit === "sq.ft" ? Number(prod.coverageSqFt) : Number(prod.coverageRnFt);
+                            const computedRate: number | "" = coverage && coverage > 0 ? Number((perLitrePrice / coverage).toFixed(2)) : "";
+                            setRows((prev) => {
+                              const updated = prev.map((r, i) =>
+                                i === idx
+                                  ? { ...r, productId: prod.id, _search: prod.name, rate: computedRate }
+                                  : r
+                              );
+                              setIsDirty(checkIfDirty(updated));
+                              return updated;
+                            });
+                          }}
                           onSearchChange={(query) => handleRowChange(idx, "_search", query)}
                           onSelect={(id, label) => {
                             const cleanName = label.replace(/\s*\(.*?sizes?\)$/, "").trim();
@@ -3343,15 +3433,12 @@ function MaterialUsedTab({ projectId, projectProducts, materialLogs, setFullProj
             <Package className="h-4.5 w-4.5 text-primary" />
             Material Usage & Coverage
           </h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Click any product row below to inspect detailed material logs & consumption history.
-          </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {unallocatedCount > 0 && (
             <Badge variant="outline" className="bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300 border-amber-300 font-bold px-2.5 py-1 text-xs flex items-center gap-1.5 shadow-2xs">
               <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-              <span>{unallocatedCount} Not in Selected Products</span>
+              <span>{unallocatedCount} Products not in measurement</span>
             </Badge>
           )}
           {isAdmin && totalProjectMaterialCost > 0 && (
@@ -3394,6 +3481,11 @@ function MaterialUsedTab({ projectId, projectProducts, materialLogs, setFullProj
                 displayValue={productSearchDisplay}
                 options={productOptions}
                 placeholder="Search material from catalog or site..."
+                createResource="products"
+                onCreated={(prod) => {
+                  setSelectedProductId(prod.id);
+                  setProductSearchDisplay(prod.name);
+                }}
                 onSearchChange={setProductSearchDisplay}
                 onSelect={(id, label) => {
                   const cleanLabel = label.replace(/\s*\(Project\)/, "").replace(/\s*\(.*?sizes?\)/, "").replace(/\s*-.*$/, "").trim();
@@ -3511,7 +3603,170 @@ function MaterialUsedTab({ projectId, projectProducts, materialLogs, setFullProj
         </DialogContent>
       </Dialog>
 
-      <Card className="border border-slate-200/80 dark:border-zinc-800/80 shadow-sm overflow-hidden">
+      {/* Mobile & Tablet Cards View (< lg) */}
+      <div className="space-y-3 lg:hidden">
+        {consolidatedMaterials.length === 0 ? (
+          <Card className="p-6 text-center text-xs text-muted-foreground italic border border-slate-200/80 dark:border-zinc-800/80">
+            No materials allocated or logged for this project yet.
+          </Card>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {consolidatedMaterials.map((pp) => {
+              const loggedProducts = materialLogs.filter((log: any) => log.productId === pp.productId);
+              const packSizeL = getProductSizeInLitres(pp.product?.size);
+              const totalPacks = loggedProducts.reduce((sum: number, log: any) => sum + Number(log.quantity || 0), 0);
+              const litresNum = totalPacks * packSizeL;
+              const unitPrice = Number(pp.product?.price ?? pp.rate ?? pp.price ?? 0);
+              const totalCost = totalPacks * unitPrice;
+              const coverageSqFtL = pp.product?.coverageSqFt != null ? Number(pp.product.coverageSqFt) : 0;
+              const coverageRnFtL = pp.product?.coverageRnFt != null ? Number(pp.product.coverageRnFt) : 0;
+              const actualCoverage = pp.unit === "sq.ft" ? litresNum * coverageSqFtL : litresNum * coverageRnFtL;
+              const designatedArea = Number(pp.area);
+              const isExceeding = actualCoverage > designatedArea && designatedArea > 0;
+              const diff = isExceeding ? actualCoverage - designatedArea : 0;
+              const isUnallocated = !pp.isAllocated;
+
+              return (
+                <Card
+                  key={`mobile-${pp.id}`}
+                  onClick={() => {
+                    setSelectedPP(pp);
+                    setIsAddingLog(false);
+                  }}
+                  className={`p-3.5 cursor-pointer transition-colors space-y-2.5 border ${
+                    isUnallocated
+                      ? "bg-amber-50/60 dark:bg-amber-950/20 border-amber-300/70 dark:border-amber-800/50 border-l-4 border-l-amber-500"
+                      : "bg-card border-slate-200/80 dark:border-zinc-800/80 hover:bg-slate-50 dark:hover:bg-zinc-900/60"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <p className={`text-sm font-bold leading-snug break-words ${isUnallocated ? "text-amber-950 dark:text-amber-100" : "text-foreground"}`}>
+                        {pp.product?.name || "Paint Product"}
+                      </p>
+                      {pp.product?.brand?.name && (
+                        <p className="text-[11px] text-muted-foreground font-medium">
+                          Brand: {pp.product.brand.name}
+                        </p>
+                      )}
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {isUnallocated && (
+                      <Badge className="text-[10px] py-0.5 px-2 font-bold uppercase bg-amber-500 text-white whitespace-nowrap flex items-center gap-1 rounded-md">
+                        <AlertCircle className="h-2.5 w-2.5 shrink-0" />
+                        Products not in measurement
+                      </Badge>
+                    )}
+                    {isUnallocated ? (
+                      <Badge
+                        variant="outline"
+                        className="bg-amber-100/80 text-amber-900 border-amber-300 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-700 font-bold text-[10px] whitespace-nowrap flex items-center gap-1"
+                      >
+                        <AlertCircle className="h-2.5 w-2.5 text-amber-600 shrink-0" />
+                        Unplanned Extra
+                      </Badge>
+                    ) : litresNum === 0 && totalPacks === 0 ? (
+                      <Badge variant="outline" className="bg-slate-50 dark:bg-zinc-900 text-slate-400 text-[10px] whitespace-nowrap">
+                        No Usage Logged
+                      </Badge>
+                    ) : designatedArea === 0 ? (
+                      <Badge variant="outline" className="bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/20 dark:text-sky-400 text-[10px] whitespace-nowrap">
+                        Logged on Site
+                      </Badge>
+                    ) : isExceeding ? (
+                      <Badge
+                        variant="outline"
+                        className="bg-red-50 text-red-700 border-red-200 dark:bg-red-950/20 dark:text-red-400 text-[10px] whitespace-nowrap flex items-center gap-1"
+                      >
+                        <AlertTriangle className="h-2.5 w-2.5 shrink-0" />
+                        Exceeding by {fmt(diff)} {pp.unit}
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/20 dark:text-emerald-400 text-[10px] whitespace-nowrap"
+                      >
+                        Within Limits
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-border/50 text-xs">
+                    <div>
+                      <span className="text-[10px] text-muted-foreground uppercase font-semibold block">Quantity Logged</span>
+                      <span className="font-bold text-foreground">
+                        {totalPacks} Pack{totalPacks !== 1 ? "s" : ""}
+                        {litresNum > 0 && (
+                          <span className="text-[11px] text-muted-foreground font-normal ml-1">({fmt(litresNum)} L)</span>
+                        )}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground block">
+                        {loggedProducts.length} log entr{loggedProducts.length === 1 ? "y" : "ies"}
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="text-[10px] text-muted-foreground uppercase font-semibold block">Coverage</span>
+                      <span className="font-bold text-foreground">{fmt(actualCoverage)}</span>{" "}
+                      <span className="text-[10px] text-muted-foreground">{pp.unit}</span>
+                    </div>
+
+                    <div>
+                      <span className="text-[10px] text-muted-foreground uppercase font-semibold block">Area</span>
+                      {isUnallocated ? (
+                        <span className="text-amber-700 dark:text-amber-400 font-bold">
+                          Unplanned <span className="text-[10px] text-muted-foreground font-normal">(0 {pp.unit})</span>
+                        </span>
+                      ) : designatedArea > 0 ? (
+                        <span className="font-semibold text-foreground">{fmt(pp.area)} {pp.unit}</span>
+                      ) : (
+                        <span className="text-muted-foreground italic">Unspecified</span>
+                      )}
+                    </div>
+
+                    {isAdmin && (
+                      <div>
+                        <span className="text-[10px] text-muted-foreground uppercase font-semibold block">Total Cost</span>
+                        <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                          {totalCost > 0 ? `₹${fmt(totalCost)}` : "—"}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              );
+            })}
+            </div>
+
+            <Card className="p-3.5 bg-slate-50/90 dark:bg-zinc-900/90 border border-slate-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+              <div>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground block">Total Logged</span>
+                <span className="text-xs font-bold text-foreground">
+                  {totalLoggedPacks} Pack{totalLoggedPacks !== 1 ? "s" : ""}
+                  {totalLoggedLitres > 0 && (
+                    <span className="text-muted-foreground font-normal ml-1">({fmt(totalLoggedLitres)} L)</span>
+                  )}
+                </span>
+              </div>
+              {isAdmin && (
+                <div className="text-right">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground block">Total Cost</span>
+                  <span className="font-mono font-extrabold text-sm text-emerald-600 dark:text-emerald-400">
+                    ₹{fmt(totalProjectMaterialCost)}
+                  </span>
+                </div>
+              )}
+            </Card>
+          </>
+        )}
+      </div>
+
+      {/* Desktop Table View (>= lg) */}
+      <Card className="hidden lg:block border border-slate-200/80 dark:border-zinc-800/80 shadow-sm overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow className="bg-slate-50 dark:bg-zinc-900/50">
@@ -3520,13 +3775,13 @@ function MaterialUsedTab({ projectId, projectProducts, materialLogs, setFullProj
               <TableHead>Coverage</TableHead>
               <TableHead>Area</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="text-right">Total Cost</TableHead>
+              {isAdmin && <TableHead className="text-right">Total Cost</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
             {consolidatedMaterials.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-xs text-muted-foreground italic">
+                <TableCell colSpan={isAdmin ? 6 : 5} className="text-center py-8 text-xs text-muted-foreground italic">
                   No materials allocated or logged for this project yet.
                 </TableCell>
               </TableRow>
@@ -3572,9 +3827,9 @@ function MaterialUsedTab({ projectId, projectProducts, materialLogs, setFullProj
                             {pp.product?.name || "Paint Product"}
                           </span>
                           {isUnallocated && (
-                            <Badge className="text-[10px] py-0.5 px-2 font-bold uppercase bg-amber-500 hover:bg-amber-600 text-white shadow-2xs flex items-center gap-1">
-                              <AlertCircle className="h-2.5 w-2.5" />
-                              Not in Selected Products
+                            <Badge className="text-[10px] py-0.5 px-2 font-bold uppercase bg-amber-500 hover:bg-amber-600 text-white shadow-2xs flex items-center gap-1 whitespace-nowrap">
+                              <AlertCircle className="h-2.5 w-2.5 shrink-0" />
+                              Products not in measurement
                             </Badge>
                           )}
                         </div>
@@ -3637,7 +3892,7 @@ function MaterialUsedTab({ projectId, projectProducts, materialLogs, setFullProj
                         Unplanned Extra
                       </Badge>
                     ) : litresNum === 0 && totalPacks === 0 ? (
-                      <Badge variant="outline" className="bg-slate-50 text-slate-400">
+                      <Badge variant="outline" className="bg-slate-50 dark:bg-zinc-900 text-slate-500 dark:text-zinc-400 border-slate-200 dark:border-zinc-800">
                         No Usage Logged
                       </Badge>
                     ) : designatedArea === 0 ? (
@@ -3708,7 +3963,7 @@ function MaterialUsedTab({ projectId, projectProducts, materialLogs, setFullProj
                   {activePP && !activePP.isAllocated && (
                     <Badge className="text-[10px] py-0.5 px-2 font-bold uppercase bg-amber-500 hover:bg-amber-600 text-white shadow-2xs flex items-center gap-1">
                       <AlertCircle className="h-3 w-3" />
-                      Not in Selected Products
+                      Products not in measurement
                     </Badge>
                   )}
                 </DialogTitle>
@@ -3971,29 +4226,62 @@ function MaterialUsedTab({ projectId, projectProducts, materialLogs, setFullProj
 /* ──────────────────────────────────────────────────────── */
 /* ── TAB CONTENT: MEASUREMENTS Read Only ────────────────── */
 /* ──────────────────────────────────────────────────────── */
-function MeasurementsTab({ projectProducts }: { projectProducts: any[] }) {
+function MeasurementsTab({
+  projectProducts,
+  onEdit,
+}: {
+  projectProducts: any[];
+  onEdit?: () => void;
+}) {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
+
   const consolidatedMeasurements = useMemo(() => {
     const map = new Map<string, any>();
     (projectProducts || []).forEach((pp) => {
       const pId = pp.productId || pp.product?.id;
       if (!pId) return;
+      const area = Number(pp.area || 0);
+      const rate = Number(pp.rate || 0);
+      const rowTotal = area * rate;
       if (map.has(pId)) {
         const existing = map.get(pId);
-        existing.area = Number((Number(existing.area || 0) + Number(pp.area || 0)).toFixed(2));
+        existing.area = Number((existing.area + area).toFixed(2));
+        existing.total = Number((existing.total + rowTotal).toFixed(2));
+        if (existing.area > 0) {
+          existing.rate = Number((existing.total / existing.area).toFixed(2));
+        }
       } else {
-        map.set(pId, { ...pp, area: Number(pp.area || 0) });
+        map.set(pId, { ...pp, area, rate, total: Number(rowTotal.toFixed(2)) });
       }
     });
     return Array.from(map.values());
   }, [projectProducts]);
 
+  const grandTotal = useMemo(
+    () => consolidatedMeasurements.reduce((sum, pp) => sum + Number(pp.total || 0), 0),
+    [consolidatedMeasurements]
+  );
+
   return (
     <div className="space-y-4">
-      <div>
-        <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">Measurements</h3>
+      <div className="flex items-center gap-2">
+        <h3 className={TYPOGRAPHY.subHeading}>Measurements</h3>
+        {onEdit && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onEdit}
+            title="Edit in Measurements"
+            className="h-7 w-7 rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+        )}
       </div>
 
-      <Card className="border border-slate-200/80 dark:border-zinc-800/80 shadow-sm max-w-2xl">
+      <Card className="border border-slate-200/80 dark:border-zinc-800/80 shadow-sm max-w-3xl">
         <Table>
           <TableHeader>
             <TableRow>
@@ -4002,12 +4290,14 @@ function MeasurementsTab({ projectProducts }: { projectProducts: any[] }) {
               <TableHead>Category</TableHead>
               */}
               <TableHead className="text-right">Area Size</TableHead>
+              {isAdmin && <TableHead className="text-right">Rate</TableHead>}
+              {isAdmin && <TableHead className="text-right">Total</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
             {consolidatedMeasurements.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={2} className="text-center py-6 text-xs text-muted-foreground italic">
+                <TableCell colSpan={isAdmin ? 4 : 2} className="text-center py-6 text-xs text-muted-foreground italic">
                   No product measurements allocated yet.
                 </TableCell>
               </TableRow>
@@ -4023,10 +4313,32 @@ function MeasurementsTab({ projectProducts }: { projectProducts: any[] }) {
                   <TableCell className="text-right font-bold text-slate-800 dark:text-slate-200">
                     {fmt(pp.area)} {pp.unit}
                   </TableCell>
+                  {isAdmin && (
+                    <TableCell className="text-right font-medium text-muted-foreground">
+                      ₹{fmt(pp.rate)}/{pp.unit}
+                    </TableCell>
+                  )}
+                  {isAdmin && (
+                    <TableCell className="text-right font-bold text-slate-900 dark:text-slate-100">
+                      ₹{fmt(pp.total)}
+                    </TableCell>
+                  )}
                 </TableRow>
               ))
             )}
           </TableBody>
+          {isAdmin && consolidatedMeasurements.length > 0 && (
+            <TableFooter>
+              <TableRow>
+                <TableCell colSpan={3} className="text-right font-bold text-xs uppercase tracking-wider text-muted-foreground">
+                  Total
+                </TableCell>
+                <TableCell className="text-right font-extrabold text-primary">
+                  ₹{fmt(grandTotal)}
+                </TableCell>
+              </TableRow>
+            </TableFooter>
+          )}
         </Table>
       </Card>
     </div>
@@ -4097,9 +4409,6 @@ function LabourCrewTab({ attendance, onSelectLabour }: LabourCrewTabProps) {
     <div className="space-y-4">
       <div>
         <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">Labour Attendance</h3>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          Click any crew member below to inspect full attendance history & wages.
-        </p>
       </div>
 
       {aggregatedLabour.length === 0 ? (
@@ -4333,7 +4642,7 @@ function CustomerPaymentsTab({ fullProject, setFullProject, updateAllCaches }: C
         </div>
         <div className="space-y-0.5">
           <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Due Outstanding</span>
-          <p className={`text-sm font-extrabold ${dueBalance > 0 ? "text-rose-600" : "text-emerald-650"}`}>₹{fmt(dueBalance)}</p>
+          <p className={`text-sm font-extrabold ${dueBalance > 0 ? "text-rose-600" : "text-emerald-600"}`}>₹{fmt(dueBalance)}</p>
         </div>
       </div>
 
@@ -4404,7 +4713,7 @@ function CustomerPaymentsTab({ fullProject, setFullProject, updateAllCaches }: C
         <DialogContent className="max-w-md bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-2xl shadow-xl">
           <DialogHeader>
             <DialogTitle className="text-base font-extrabold tracking-tight flex items-center gap-2">
-              <DollarSign className="h-5 w-5 text-primary" />
+              <IndianRupee className="h-5 w-5 text-primary" />
               Record New Payment
             </DialogTitle>
             <DialogDescription className="sr-only">Record a new payment for the project</DialogDescription>
@@ -4706,9 +5015,6 @@ function ProfitLossTab({ fullProject, onSelectLabour }: ProfitLossTabProps) {
             <TrendingUp className="h-5 w-5 text-primary" />
             Profit & Loss Statement
           </h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Real-time financial performance, site expenditures, and labour cost breakdown.
-          </p>
         </div>
         <Badge
           variant="outline"
@@ -4728,7 +5034,7 @@ function ProfitLossTab({ fullProject, onSelectLabour }: ProfitLossTabProps) {
         <Card className="border border-slate-200/80 dark:border-zinc-800/80 p-5 shadow-sm-soft bg-white dark:bg-zinc-950 rounded-2xl">
           <div className="flex items-center justify-between mb-1.5">
             <div className="flex items-center gap-2 text-primary">
-              <DollarSign className="h-4.5 w-4.5" />
+              <IndianRupee className="h-4.5 w-4.5" />
               <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400">Total Revenue</span>
             </div>
             <Badge variant="secondary" className="text-[10px] font-semibold">Contract</Badge>
@@ -5224,7 +5530,6 @@ function ContractorWorkLedgerTab({ projectId, contractorWorkLogs, setFullProject
               </span>
             )}
           </h3>
-          <p className="text-xs text-muted-foreground mt-0.5">Log and track contractor work done in sq.ft.</p>
         </div>
         <div className="flex items-center gap-2.5">
           <Button size="sm" className="font-bold h-8" onClick={() => setIsModalOpen(true)}>
@@ -5234,7 +5539,7 @@ function ContractorWorkLedgerTab({ projectId, contractorWorkLogs, setFullProject
           <button
             type="button"
             onClick={() => setIsOpen(!isOpen)}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-655 hover:bg-slate-50 dark:hover:bg-zinc-900 transition-all"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-50 dark:hover:bg-zinc-900 transition-all"
           >
             <ChevronDown className={`h-5 w-5 transform transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
           </button>
@@ -5326,6 +5631,11 @@ function ContractorWorkLedgerTab({ projectId, contractorWorkLogs, setFullProject
                 displayValue={matchedContractor?.name || ""}
                 options={allContractors.map((c) => ({ id: c.id, label: c.name }))}
                 placeholder="Search contractor..."
+                createResource="contractors"
+                onCreated={(c) => {
+                  setSelectedContractorId(c.id);
+                  setContractorSearch(c.name);
+                }}
                 onSearchChange={setContractorSearch}
                 onSelect={(id) => {
                   setSelectedContractorId(id);
@@ -5439,7 +5749,6 @@ function AreaStatusTab({ projectId }: AreaStatusTabProps) {
   // Modal dialog states
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingMappingId, setEditingMappingId] = useState<string | null>(null);
-  const [selectedAreaId, setSelectedAreaId] = useState("");
   const [areaSearch, setAreaSearch] = useState("");
   const [colorName, setColorName] = useState("");
   const [shade, setShade] = useState("");
@@ -5497,22 +5806,8 @@ function AreaStatusTab({ projectId }: AreaStatusTabProps) {
     }
   };
 
-  const handleCreateArea = async (name: string) => {
-    if (!name.trim()) return;
-    try {
-      const created = await apiRequest.create<Area>("areas", { name: name.trim() });
-      setSelectedAreaId(created.id);
-      setAreaSearch(created.name);
-      toast({ title: "Area created", description: `Created global area "${created.name}".` });
-      areasQuery.forceServerSearch(""); // refresh master data
-    } catch (err: any) {
-      toast({ title: "Failed to create area", description: err.message, variant: "destructive" });
-    }
-  };
-
   const handleOpenAddModal = () => {
     setEditingMappingId(null);
-    setSelectedAreaId("");
     setAreaSearch("");
     setColorName("");
     setShade("");
@@ -5522,7 +5817,6 @@ function AreaStatusTab({ projectId }: AreaStatusTabProps) {
 
   const handleOpenEditModal = (m: ProjectAreaColor) => {
     setEditingMappingId(m.id);
-    setSelectedAreaId(m.areaId);
     setAreaSearch(m.area?.name || "");
     setColorName(m.color?.name || "");
     setShade(m.color?.shade || "");
@@ -5531,8 +5825,9 @@ function AreaStatusTab({ projectId }: AreaStatusTabProps) {
   };
 
   const handleSaveMapping = async () => {
-    if (!selectedAreaId) {
-      toast({ title: "Area required", description: "Please select or create an area.", variant: "destructive" });
+    const areaNameVal = areaSearch.trim();
+    if (!areaNameVal) {
+      toast({ title: "Area required", description: "Please enter a room area name.", variant: "destructive" });
       return;
     }
     const shadeVal = shade.trim();
@@ -5545,6 +5840,16 @@ function AreaStatusTab({ projectId }: AreaStatusTabProps) {
 
     setSavingMapping(true);
     try {
+      // Find or create area
+      let areaRecord = areas.find(
+        (a) => a.name?.toLowerCase().trim() === areaNameVal.toLowerCase()
+      );
+      if (!areaRecord) {
+        const createdArea = await apiRequest.create<Area>("areas", { name: areaNameVal });
+        areaRecord = { ...createdArea, name: createdArea.name || areaNameVal };
+        areasQuery.prependToAllCaches(areaRecord);
+      }
+
       // Find or create color
       let colorRecord = colors.find(
         (c) =>
@@ -5561,7 +5866,7 @@ function AreaStatusTab({ projectId }: AreaStatusTabProps) {
 
       const payload = {
         projectId,
-        areaId: selectedAreaId,
+        areaId: areaRecord.id,
         colorId: colorRecord.id,
         description: description.trim() || null,
       };
@@ -5571,7 +5876,7 @@ function AreaStatusTab({ projectId }: AreaStatusTabProps) {
         toast({ title: "Mapping Updated", description: "Successfully updated room configuration." });
       } else {
         // Check duplicate area configuration for new additions
-        const isDuplicate = mappings.some((m) => m.areaId === selectedAreaId);
+        const isDuplicate = mappings.some((m) => m.areaId === areaRecord!.id);
         if (isDuplicate) {
           toast({
             title: "Already Configured",
@@ -5626,7 +5931,6 @@ function AreaStatusTab({ projectId }: AreaStatusTabProps) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 bg-white dark:bg-zinc-950 rounded-xl border border-slate-200/80 dark:border-zinc-800/80 shadow-sm">
         <div className="space-y-0.5">
           <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">Room Areas Status Tracking</h3>
-          <p className="text-xs text-muted-foreground">Manage room area color plans and track step-by-step coating status</p>
         </div>
         <Button onClick={handleOpenAddModal} size="sm" className="font-bold flex items-center gap-1.5 shrink-0">
           <Plus className="h-4 w-4" /> Add Room Area
@@ -5645,7 +5949,7 @@ function AreaStatusTab({ projectId }: AreaStatusTabProps) {
               <Paintbrush className="h-5 w-5 text-slate-400" />
             </div>
             <div className="space-y-1">
-              <p className="font-bold text-slate-700 dark:text-slate-350 text-sm">
+              <p className="font-bold text-slate-700 dark:text-slate-300 text-sm">
                 No Room Areas Configured
               </p>
               <p className="text-xs text-slate-400 dark:text-zinc-500 max-w-sm">
@@ -5668,7 +5972,7 @@ function AreaStatusTab({ projectId }: AreaStatusTabProps) {
                         <div className="p-1 rounded-md bg-slate-50 dark:bg-zinc-900 text-primary">
                           <MapPin className="h-4 w-4" />
                         </div>
-                        <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm tracking-tight">
+                        <h4 className={TYPOGRAPHY.subHeading}>
                           {mapping.area?.name || "Room Area"}
                         </h4>
                       </div>
@@ -5694,13 +5998,13 @@ function AreaStatusTab({ projectId }: AreaStatusTabProps) {
                       </div>
                     </div>
                     
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="secondary" className="text-[10px] font-bold px-2 py-0.5 uppercase tracking-wide bg-slate-100 dark:bg-zinc-900 text-slate-700 dark:text-slate-300 flex items-center gap-1 border border-slate-200/50 dark:border-zinc-800">
-                        <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <Badge variant="secondary" className="text-sm font-bold px-3 py-1 uppercase tracking-wide bg-slate-100 dark:bg-zinc-900 text-slate-800 dark:text-slate-200 flex items-center gap-1.5 border border-slate-200/60 dark:border-zinc-800">
+                        <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
                         {mapping.color?.name || "No Paint Selected"}
                       </Badge>
                       {mapping.color?.shade && (
-                        <span className="text-[10px] font-semibold text-muted-foreground font-mono bg-slate-50 dark:bg-zinc-900 px-1.5 py-0.5 rounded border border-slate-200/40">
+                        <span className="text-sm font-bold text-slate-800 dark:text-slate-200 font-mono bg-slate-100/80 dark:bg-zinc-900 px-3 py-1 rounded-md border border-slate-200/70 dark:border-zinc-800">
                           Shade: {mapping.color.shade}
                         </span>
                       )}
@@ -5715,67 +6019,90 @@ function AreaStatusTab({ projectId }: AreaStatusTabProps) {
 
                   {/* Right Progress Stepper */}
                   <div className="flex-1 max-w-xl">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                        Room Progress Stepper
-                      </span>
-                      <Badge className="bg-blue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 shadow-sm">
-                        <CheckCircle2 className="h-3 w-3" />
-                        Current: {mapping.stage || "Putty"}
-                      </Badge>
-                    </div>
-
-                    <div className="relative pt-4 pb-2">
-                      {/* Line Background */}
-                      <div className="absolute top-1/2 left-4 right-4 h-0.5 bg-slate-100 dark:bg-zinc-900 -translate-y-1/2 rounded-full" />
-                      
-                      {/* Active Line Progress */}
-                      <div
-                        className="absolute top-1/2 left-4 h-0.5 bg-blue-600 -translate-y-1/2 rounded-full transition-all duration-300"
-                        style={{
-                          width: `calc((100% - 32px) * ${Math.max(0, currentStageIndex) / (STAGES.length - 1)})`,
-                        }}
-                      />
-
-                      {/* Stepper Buttons */}
-                      <div className="relative flex justify-between">
-                        {STAGES.map((s, idx) => {
-                          const isCompleted = idx < currentStageIndex;
-                          const isActive = idx === currentStageIndex;
-                          return (
-                            <button
-                              key={s}
-                              onClick={() => handleUpdateStage(mapping.id, s)}
-                              disabled={updatingStageId === mapping.id}
-                              className="flex flex-col items-center group focus:outline-none"
-                            >
-                              <div
-                                className={`w-8 h-8 rounded-full flex items-center justify-center border font-bold text-xs shadow-inner transition-all duration-300 ${
-                                  isActive
-                                    ? "bg-blue-600 text-white border-blue-700 scale-110 shadow-md"
-                                    : isCompleted
-                                    ? "bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-900"
-                                    : "bg-white text-slate-400 border-slate-200 dark:bg-zinc-900 dark:border-zinc-800 hover:border-slate-400"
-                                }`}
-                              >
-                                {idx + 1}
-                              </div>
-                              <span
-                                className={`text-[10px] font-bold mt-1.5 transition-colors ${
-                                  isActive
-                                    ? "text-blue-600 dark:text-blue-400 font-extrabold"
-                                    : isCompleted
-                                    ? "text-emerald-600 dark:text-emerald-500"
-                                    : "text-slate-400 group-hover:text-slate-600"
-                                }`}
-                              >
-                                {s}
+                    {(() => {
+                      const activeIdx = Math.max(0, currentStageIndex);
+                      const progressPct = Math.round(((activeIdx + 1) / STAGES.length) * 100);
+                      const isFinalStage = activeIdx === STAGES.length - 1;
+                      return (
+                        <>
+                          <div className="flex items-center justify-between gap-2 mb-3">
+                            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+                              Room Progress
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[11px] font-bold tabular-nums text-muted-foreground">
+                                {progressPct}%
                               </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
+                              <Badge
+                                className={`text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm ${
+                                  isFinalStage ? "bg-emerald-600" : "bg-blue-600"
+                                }`}
+                              >
+                                <CheckCircle2 className="h-3 w-3" />
+                                {isFinalStage ? `Completed (${mapping.stage})` : `Current: ${mapping.stage || "Putty"}`}
+                              </Badge>
+                            </div>
+                          </div>
+
+                          <div className="relative pt-1 pb-1">
+                            {/* Track Background (center of col 1 = 12.5% to center of col 4 = 87.5%) */}
+                            <div className="absolute top-[20px] left-[12.5%] right-[12.5%] h-1 -translate-y-1/2 bg-slate-200 dark:bg-zinc-800 rounded-full" />
+
+                            {/* Active Track Fill */}
+                            <div
+                              className={`absolute top-[20px] left-[12.5%] h-1 -translate-y-1/2 rounded-full transition-all duration-300 ${
+                                isFinalStage
+                                  ? "bg-emerald-500"
+                                  : "bg-gradient-to-r from-emerald-500 to-blue-600"
+                              }`}
+                              style={{
+                                width: `${(activeIdx / (STAGES.length - 1)) * 75}%`,
+                              }}
+                            />
+
+                            {/* Stepper Nodes */}
+                            <div className="relative z-10 grid grid-cols-4">
+                              {STAGES.map((s, idx) => {
+                                const isCompleted = idx < activeIdx || (isFinalStage && idx === activeIdx);
+                                const isActive = idx === activeIdx && !isFinalStage;
+                                return (
+                                  <button
+                                    key={s}
+                                    type="button"
+                                    onClick={() => handleUpdateStage(mapping.id, s)}
+                                    disabled={updatingStageId === mapping.id}
+                                    className="flex flex-col items-center group focus:outline-none cursor-pointer"
+                                  >
+                                    <div
+                                      className={`w-8 h-8 rounded-full flex items-center justify-center border-2 font-bold text-xs transition-all duration-200 ${
+                                        isActive
+                                          ? "bg-blue-600 text-white border-blue-500 ring-4 ring-blue-500/20 scale-105 shadow-md"
+                                          : isCompleted
+                                          ? "bg-emerald-600 text-white border-emerald-500 shadow-sm"
+                                          : "bg-white dark:bg-zinc-900 text-slate-400 border-slate-300 dark:border-zinc-700 group-hover:border-slate-400 dark:group-hover:border-zinc-500"
+                                      }`}
+                                    >
+                                      {isCompleted ? <Check className="h-4 w-4 stroke-[2.5]" /> : idx + 1}
+                                    </div>
+                                    <span
+                                      className={`text-[11px] font-semibold mt-1.5 text-center leading-tight transition-colors ${
+                                        isActive
+                                          ? "text-blue-600 dark:text-blue-400 font-bold"
+                                          : isCompleted
+                                          ? "text-emerald-600 dark:text-emerald-400 font-bold"
+                                          : "text-muted-foreground group-hover:text-foreground"
+                                      }`}
+                                    >
+                                      {s}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
 
                   {/* Desktop Action Buttons */}
@@ -5815,41 +6142,18 @@ function AreaStatusTab({ projectId }: AreaStatusTabProps) {
           </DialogHeader>
 
           <div className="space-y-4 pt-3 overflow-visible">
-            {/* Select Area */}
+            {/* Room Area Input */}
             <div className="space-y-1">
               <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest block">
-                Select Room Area *
+                Room Area *
               </span>
-              <SearchableSelect
-                value={selectedAreaId}
-                displayValue={areaSearch}
-                options={areas.map((a) => ({ id: a.id, label: a.name }))}
-                placeholder="Search or type room area name..."
-                onSearchChange={setAreaSearch}
-                onSelect={(id, label) => {
-                  setSelectedAreaId(id);
-                  setAreaSearch(label);
-                }}
-                onClear={() => {
-                  setSelectedAreaId("");
-                  setAreaSearch("");
-                }}
-                onEnter={(val) => areasQuery.forceServerSearch(val)}
-                hasMoreBackend={areasQuery.hasNextPage}
-                onLoadMore={areasQuery.fetchNextPage}
-                isLoadingMore={areasQuery.isFetchingNextPage}
-                isSearching={areasQuery.isServerSearching}
-                totalCount={areasQuery.totalCount}
+              <Input
+                value={areaSearch}
+                onChange={(e) => setAreaSearch(e.target.value)}
+                placeholder="e.g. Living Room, Master Bedroom"
+                className="rounded-xl border-slate-200 dark:border-zinc-800 text-sm font-semibold"
+                required
               />
-              {areaSearch.trim() && !areas.some((a) => a.name.toLowerCase() === areaSearch.toLowerCase().trim()) && (
-                <button
-                  type="button"
-                  onClick={() => handleCreateArea(areaSearch)}
-                  className="mt-1 text-xs text-primary font-bold flex items-center gap-1 hover:underline text-left focus:outline-none"
-                >
-                  <Plus className="h-3.5 w-3.5 mr-0.5" /> Create global area: "{areaSearch}"
-                </button>
-              )}
             </div>
 
             {/* Color and Shade */}
@@ -5963,9 +6267,6 @@ function MaterialRequestsTab({ projectId }: MaterialRequestsTabProps) {
             <ClipboardList className="h-4.5 w-4.5 text-primary" />
             Project Material Requests Log
           </h3>
-          <p className="text-[10px] text-muted-foreground mt-0.5">
-            Full history of material requests, office approvals, and delivery status for this project.
-          </p>
         </div>
       </div>
 
@@ -6033,8 +6334,8 @@ function MaterialRequestsTab({ projectId }: MaterialRequestsTabProps) {
                         variant="outline"
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                           req.approved
-                            ? "bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-450 border-emerald-200"
-                            : "bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-450 border-amber-200"
+                            ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/50"
+                            : "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/50"
                         }`}
                       >
                         {req.approved ? "Approved" : "Pending"}
@@ -6044,7 +6345,7 @@ function MaterialRequestsTab({ projectId }: MaterialRequestsTabProps) {
                           size="sm"
                           variant="ghost"
                           onClick={() => handleApprove(req)}
-                          className="h-6 text-[10px] text-emerald-600 hover:text-emerald-700 hover:bg-emerald-55 font-bold px-2"
+                          className="h-6 text-[10px] text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 font-bold px-2"
                         >
                           Approve
                         </Button>
@@ -6057,8 +6358,8 @@ function MaterialRequestsTab({ projectId }: MaterialRequestsTabProps) {
                         variant="outline"
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                           req.delivered
-                            ? "bg-blue-50 dark:bg-blue-950/20 text-blue-700 dark:text-blue-450 border-blue-200"
-                            : "bg-slate-50 dark:bg-zinc-900 text-slate-500 border-slate-200"
+                            ? "bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800/50"
+                            : "bg-slate-50 dark:bg-zinc-900 text-slate-500 dark:text-zinc-400 border-slate-200 dark:border-zinc-800"
                         }`}
                       >
                         {req.delivered ? "Delivered" : "Pending"}
@@ -6068,7 +6369,7 @@ function MaterialRequestsTab({ projectId }: MaterialRequestsTabProps) {
                           size="sm"
                           variant="ghost"
                           onClick={() => handleDeliver(req)}
-                          className="h-6 text-[10px] text-blue-650 hover:text-blue-750 hover:bg-blue-50 font-bold px-2"
+                          className="h-6 text-[10px] text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/30 font-bold px-2"
                         >
                           Mark Delivered
                         </Button>
@@ -6080,7 +6381,7 @@ function MaterialRequestsTab({ projectId }: MaterialRequestsTabProps) {
                       size="sm"
                       variant="ghost"
                       onClick={() => handleDelete(req)}
-                      className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-55 dark:hover:bg-rose-950/20 rounded-lg"
+                      className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-lg"
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>

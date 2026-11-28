@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { apiRequest } from "@/lib/api";
+import { TYPOGRAPHY } from "@/config/typography";
 import { useMasterData } from "@/hooks/use-master-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -201,10 +202,10 @@ export default function ActivityLogsPage() {
               <Activity className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              <h1 className={TYPOGRAPHY.pageTitle}>
                 System Activity & Audit Logs
               </h1>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              <p className={TYPOGRAPHY.mutedContent}>
                 Monitor user actions, system modifications, and real-time operational audit trails.
               </p>
             </div>

@@ -215,7 +215,7 @@ export default function LabourDashboard({
               <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider ${
                 labour.type === "MONTHLY"
                   ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-400 border border-indigo-200/40"
-                  : "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-450 border border-amber-200/40"
+                  : "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200/40"
               }`}>
                 {labour.type === "MONTHLY" ? "Monthly" : "Weekly"}
               </span>
@@ -410,7 +410,7 @@ export default function LabourDashboard({
                         <tr key={a.id} className="hover:bg-slate-50/50 dark:hover:bg-zinc-900/30">
                           <td className="p-4 font-semibold text-slate-800 dark:text-slate-200">{formatDate(a.date)}</td>
                           <td className="p-4 text-slate-600 dark:text-slate-400">{a.project?.name || "—"}</td>
-                          <td className="p-4 font-semibold text-slate-700 dark:text-slate-350">{shiftLabel}</td>
+                          <td className="p-4 font-semibold text-slate-700 dark:text-slate-300">{shiftLabel}</td>
                           {isAdmin && <td className="p-4 text-right font-semibold text-slate-600 dark:text-slate-400">{formatPrice(rate)}</td>}
                           {isAdmin && <td className="p-4 text-right font-bold text-slate-800 dark:text-slate-200">{formatPrice(earnedWage)}</td>}
                         </tr>

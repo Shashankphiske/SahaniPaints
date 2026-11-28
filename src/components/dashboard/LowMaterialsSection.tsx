@@ -8,6 +8,7 @@ import { Input } from "../ui/input";
 import { SearchableSelect } from "../ui/SearchableSelect";
 import { useMasterData } from "../../hooks/use-master-data";
 import { toast } from "../../hooks/use-toast";
+import { TYPOGRAPHY } from "@/config/typography";
 import { apiRequest } from "../../lib/api";
 import type { LowMaterial, Project, Product } from "../../types/master";
 
@@ -289,7 +290,7 @@ export function LowMaterialsSection() {
       <div className="flex items-center justify-between pb-1 border-b border-border/40">
         <div className="flex items-center gap-2">
           <Package className="h-5 w-5 text-amber-500" />
-          <h3 className="text-base font-bold text-foreground tracking-tight select-none">Materials Running Low</h3>
+          <h3 className={`${TYPOGRAPHY.sectionHeading} select-none`}>Materials Running Low</h3>
           <Badge variant="outline" className="text-[10px] px-2 py-0.5 rounded font-bold uppercase bg-amber-50 text-amber-600 border-amber-200">
             {materials.length} Pending
           </Badge>
@@ -545,6 +546,14 @@ export function LowMaterialsSection() {
                           options={getProductOptionsForRow(item.productFilter)}
                           placeholder={fetchingProject ? "Loading project materials..." : "Search product or type material name"}
                           inputHeight="h-10"
+                          createResource="products"
+                          onCreated={(prod) => {
+                            updateItemRow(item.id, {
+                              selectedProductId: prod.id,
+                              materialName: prod.name,
+                              productFilter: "",
+                            });
+                          }}
                           onSearchChange={(q) => {
                             updateItemRow(item.id, {
                               productFilter: q,

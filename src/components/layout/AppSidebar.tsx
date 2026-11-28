@@ -16,7 +16,6 @@ import {
   ClipboardList,
   FolderOpen,
   Store,
-  MapPin,
   Coins,
   Briefcase,
   BookOpen,
@@ -85,7 +84,6 @@ const mastersItems = [
   { title: "Users", url: "/masters/users", icon: UserCheck },
   { title: "Colors", url: "/masters/colors", icon: Palette },
   { title: "Site Colors", url: "/masters/site-colors", icon: Paintbrush },
-  { title: "Areas", url: "/masters/areas", icon: MapPin },
   { title: "Labours", url: "/masters/labours", icon: Hammer },
   { title: "Contractors", url: "/masters/contractors", icon: Briefcase },
 ];
