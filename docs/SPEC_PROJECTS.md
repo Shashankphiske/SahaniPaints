@@ -214,3 +214,12 @@ INQUIRY → RUNNING → COMPLETED
 ```
 
 Status changes are made via the Overview tab's status dropdown or inline in the project list.
+
+
+---
+
+## Updates (Pagination, Searchable Dropdowns & Cost Formula)
+
+- **Projects Table Pagination**: Fetches 20 projects per batch via `useMasterData("projects")` with `<LoadMoreFooter>` below the table to load the next 20 rows.
+- **Searchable Dropdowns**: Customer, Interior Designer, Supervisor, Product, Contractor, and Area selectors use the centered `SearchableSelect` modal with 20-row pagination, Enter-to-search backend queries, and an in-modal **"Choose Pack Size"** prompt for multi-size products.
+- **Profit / Loss Material Cost**: `ProfitLossTab` calculates each material log's cost as `qty * unitPrice` (since `product.price` is already the per-pack price), matching `MaterialLogsPage` and `MaterialUsedTab`.

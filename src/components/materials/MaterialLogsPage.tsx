@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useMasterData } from "@/hooks/use-master-data";
 import { TYPOGRAPHY } from "@/config/typography";
 import { useAuth } from "@/context/AuthContext";
@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { LoadMoreFooter } from "@/components/ui/LoadMoreFooter";
 import {
   Calendar,
   Building,
@@ -65,11 +66,26 @@ export default function MaterialLogsPage() {
   const allProductsData = allProductsQuery.data;
 
   const queryClient = useQueryClient();
-  const { data: logsList = [], isLoading: loadingLogs } = useQuery<ProjectMaterialLog[]>({
+  const logsQuery = useInfiniteQuery({
     queryKey: ["material-logs"],
-    queryFn: () => apiRequest.fetchAll<ProjectMaterialLog>("project-material-logs"),
+    queryFn: ({ pageParam }) =>
+      apiRequest.fetchPaginated<ProjectMaterialLog>(
+        "project-material-logs",
+        pageParam as any,
+        { limit: 20 }
+      ),
+    initialPageParam: null as { lastId: string; lastCreatedAt: string } | null,
+    getNextPageParam: (lastPage) =>
+      lastPage?.nextCursor && lastPage.records?.length > 0 ? lastPage.nextCursor : null,
     staleTime: Infinity,
   });
+
+  const logsList = useMemo(
+    () => logsQuery.data?.pages.flatMap((p) => p.records ?? []) ?? [],
+    [logsQuery.data?.pages]
+  );
+  const totalLogsCount = logsQuery.data?.pages?.[0]?.total;
+  const loadingLogs = logsQuery.isLoading;
 
   const { toast } = useToast();
 
@@ -206,9 +222,15 @@ export default function MaterialLogsPage() {
             const newRecord = await apiRequest.execute<ProjectMaterialLog>(
               `/project-material-logs/${payload.new.id}`
             );
-            queryClient.setQueryData<ProjectMaterialLog[]>(["material-logs"], (prev = []) => {
-              if (prev.some((r) => r.id === newRecord.id)) return prev;
-              return [newRecord, ...prev];
+            queryClient.setQueryData<any>(["material-logs"], (old: any) => {
+              if (!old?.pages?.length) return old;
+              const alreadyExists = old.pages.some((p: any) =>
+                (p.records ?? []).some((r: ProjectMaterialLog) => r.id === newRecord.id)
+              );
+              if (alreadyExists) return old;
+              const pages = [...old.pages];
+              pages[0] = { ...pages[0], records: [newRecord, ...(pages[0].records ?? [])] };
+              return { ...old, pages };
             });
           } catch {
             queryClient.invalidateQueries({ queryKey: ["material-logs"] });
@@ -219,18 +241,34 @@ export default function MaterialLogsPage() {
         "postgres_changes",
         { event: "DELETE", schema: "public", table: "project_material_logs" },
         (payload) => {
-          queryClient.setQueryData<ProjectMaterialLog[]>(["material-logs"], (prev = []) =>
-            prev.filter((r) => r.id !== payload.old.id)
-          );
+          queryClient.setQueryData<any>(["material-logs"], (old: any) => {
+            if (!old?.pages) return old;
+            return {
+              ...old,
+              pages: old.pages.map((p: any) => ({
+                ...p,
+                records: (p.records ?? []).filter((r: ProjectMaterialLog) => r.id !== payload.old.id),
+              })),
+            };
+          });
         }
       )
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "project_material_logs" },
         (payload) => {
-          queryClient.setQueryData<ProjectMaterialLog[]>(["material-logs"], (prev = []) =>
-            prev.map((r) => (r.id === payload.new.id ? { ...r, ...payload.new } : r))
-          );
+          queryClient.setQueryData<any>(["material-logs"], (old: any) => {
+            if (!old?.pages) return old;
+            return {
+              ...old,
+              pages: old.pages.map((p: any) => ({
+                ...p,
+                records: (p.records ?? []).map((r: ProjectMaterialLog) =>
+                  r.id === payload.new.id ? { ...r, ...payload.new } : r
+                ),
+              })),
+            };
+          });
         }
       )
       .subscribe();
@@ -357,10 +395,12 @@ export default function MaterialLogsPage() {
     }
 
     if (successCount > 0) {
-      queryClient.setQueryData<ProjectMaterialLog[]>(["material-logs"], (prev = []) => [
-        ...newRecords,
-        ...prev,
-      ]);
+      queryClient.setQueryData<any>(["material-logs"], (old: any) => {
+        if (!old?.pages?.length) return old;
+        const pages = [...old.pages];
+        pages[0] = { ...pages[0], records: [...newRecords, ...(pages[0].records ?? [])] };
+        return { ...old, pages };
+      });
       toast({
         title: "Materials logged successfully",
         description: `Successfully logged ${successCount} material(s) for "${activeProject.name}".`,
@@ -379,9 +419,16 @@ export default function MaterialLogsPage() {
 
     try {
       await apiRequest.delete("project-material-logs", id);
-      queryClient.setQueryData<ProjectMaterialLog[]>(["material-logs"], (prev = []) =>
-        prev.filter((item) => item.id !== id)
-      );
+      queryClient.setQueryData<any>(["material-logs"], (old: any) => {
+        if (!old?.pages) return old;
+        return {
+          ...old,
+          pages: old.pages.map((p: any) => ({
+            ...p,
+            records: (p.records ?? []).filter((item: ProjectMaterialLog) => item.id !== id),
+          })),
+        };
+      });
       toast({
         title: "Log deleted",
         description: `Successfully deleted material log for "${productName}".`,
@@ -1190,6 +1237,14 @@ export default function MaterialLogsPage() {
                     )}
                   </tbody>
                 </table>
+                <LoadMoreFooter
+                  loadedCount={logsList.length}
+                  totalCount={totalLogsCount}
+                  hasNextPage={logsQuery.hasNextPage}
+                  isFetchingNextPage={logsQuery.isFetchingNextPage}
+                  onLoadMore={() => logsQuery.fetchNextPage()}
+                  itemLabel="log entries"
+                />
               </div>
             )}
           </div>

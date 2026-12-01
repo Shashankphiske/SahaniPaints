@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useState, useMemo, useCallback } from "react";
 import { ArrowLeft, ChevronDown, Loader2, Plus, Search, X } from "lucide-react";
-import { createPortal } from "react-dom";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./dialog";
 import { MasterForm } from "../masters/MasterForm";
@@ -149,7 +149,6 @@ export function SearchableSelect({
   const [pendingCreateQuery, setPendingCreateQuery] = useState("");
   const [creatingRecord, setCreatingRecord] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const portalRef = useRef<HTMLDivElement>(null);
 
   // Focus search input when modal opens
   useEffect(() => {
@@ -169,43 +168,11 @@ export function SearchableSelect({
     }
   }, [open, hasMoreBackend, isLoadingMore, onLoadMore]);
 
-  // Prevent Radix Dialog's document-level scroll-lock & DismissableLayer from blocking
-  // wheel/touch scrolling and clicks inside our portal when opened from inside a <Dialog>.
-  useEffect(() => {
-    const el = portalRef.current;
-    if (!open || !el) return;
-    const stopProp = (e: Event) => {
-      e.stopPropagation();
-    };
-    el.addEventListener("pointerdown", stopProp);
-    el.addEventListener("focusin", stopProp);
-    el.addEventListener("focusout", stopProp);
-    el.addEventListener("wheel", stopProp, { passive: true });
-    el.addEventListener("touchmove", stopProp, { passive: true });
-    return () => {
-      el.removeEventListener("pointerdown", stopProp);
-      el.removeEventListener("focusin", stopProp);
-      el.removeEventListener("focusout", stopProp);
-      el.removeEventListener("wheel", stopProp);
-      el.removeEventListener("touchmove", stopProp);
-    };
-  }, [open]);
-
   const closeModal = useCallback(() => {
     setOpen(false);
     setLocalSearch("");
     setPendingParent(null);
   }, []);
-
-  // Close on Escape
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeModal();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [open, closeModal]);
 
   // Local filter: searches across all cached options (and variant labels/sublabels)
   const filteredOptions = useMemo(() => {
@@ -392,24 +359,22 @@ export function SearchableSelect({
     </div>
   );
 
-  // ── Modal overlay (rendered via portal so z-index is never clipped) ─────────
-  const modal = open
-    ? createPortal(
-        <div
-          ref={portalRef}
-          className="fixed inset-0 z-[99999] flex items-center justify-center p-4 pointer-events-auto"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) closeModal();
+  // ── Modal overlay (Radix Dialog so nested dialogs stack focus/scroll/clicks cleanly) ──
+  const modal = (
+    <DialogPrimitive.Root open={open} onOpenChange={(next) => { if (!next) closeModal(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[99998] bg-black/40 dark:bg-black/60 backdrop-blur-[2px] animate-in fade-in-0 duration-150" />
+        <DialogPrimitive.Content
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            searchInputRef.current?.focus();
           }}
+          className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[99999] w-[calc(100%-2rem)] max-w-sm bg-white dark:bg-zinc-950 rounded-2xl shadow-2xl border border-slate-200 dark:border-zinc-800 flex flex-col overflow-hidden focus:outline-none animate-in fade-in-0 zoom-in-95 duration-150"
         >
-          {/* Backdrop */}
-          <div className="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-[2px]" onClick={closeModal} />
-
-          {/* Modal card */}
-          <div
-            className="relative z-10 w-full max-w-sm bg-white dark:bg-zinc-950 rounded-2xl shadow-2xl border border-slate-200 dark:border-zinc-800 flex flex-col overflow-hidden animate-in fade-in-0 zoom-in-95 duration-150"
-            onMouseDown={(e) => e.stopPropagation()}
-          >
+          <DialogPrimitive.Title className="sr-only">{placeholder}</DialogPrimitive.Title>
+          <DialogPrimitive.Description className="sr-only">
+            Search and select an option
+          </DialogPrimitive.Description>
             {pendingParent ? (
               <>
                 {/* Step 2: Pack size / variant picker */}
@@ -598,11 +563,10 @@ export function SearchableSelect({
                 </div>
               </>
             )}
-          </div>
-        </div>,
-        document.body
-      )
-    : null;
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
 
   const createModal =
     createDialogOpen && createResource ? (

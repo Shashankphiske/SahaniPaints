@@ -8,7 +8,7 @@ import type { Interior } from "../../types/master";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { MasterForm } from "./MasterForm";
 import InteriorDashboard from "./InteriorDashboard";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { LoadMoreFooter } from "../ui/LoadMoreFooter";
 
 // Format date helper: "dd MMM yyyy"
 const formatDate = (dateStr: any) => {
@@ -62,6 +62,7 @@ export default function InteriorsPage() {
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
+    totalCount,
     triggerSearch,
     forceServerSearch,
     isServerSearching,
@@ -148,27 +149,16 @@ export default function InteriorsPage() {
         onRowClick={(item) => setDashboardItem(item)}
       />
 
-      {hasNextPage && (
-        <div className="flex justify-center mt-4 pb-6">
-          <button
-            onClick={() => fetchNextPage()}
-            disabled={isFetchingNextPage}
-            className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/20 rounded-lg transition-colors border border-primary/20 disabled:opacity-50"
-          >
-            {isFetchingNextPage ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                Loading more...
-              </>
-            ) : (
-              <>
-                Load More
-                <ChevronDown className="w-3.5 h-3.5" />
-              </>
-            )}
-          </button>
-        </div>
-      )}
+      <div className="rounded-xl border border-border overflow-hidden">
+        <LoadMoreFooter
+          loadedCount={filtered.length}
+          totalCount={totalCount}
+          hasNextPage={hasNextPage}
+          isFetchingNextPage={isFetchingNextPage}
+          onLoadMore={() => fetchNextPage()}
+          itemLabel="interiors"
+        />
+      </div>
 
       {/* Create / Edit Modal */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>

@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMasterData } from "@/hooks/use-master-data";
 import { TYPOGRAPHY } from "@/config/typography";
 import { useAuth } from "@/context/AuthContext";
@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { LoadMoreFooter } from "@/components/ui/LoadMoreFooter";
 import {
   Dialog,
   DialogContent,
@@ -76,14 +77,26 @@ export default function WastageMaterialLogsPage() {
   const loadingProjects = projectsQuery.isLoading;
   const allProductsData = allProductsQuery.data;
 
-  // Fetch wastage logs from API
-  const { data: wastageLogsRaw = [], isLoading: loadingLogs } = useQuery<WastageMaterialLog[]>({
+  // Fetch wastage logs from API (20 rows per batch)
+  const wastageLogsQuery = useInfiniteQuery({
     queryKey: ["wastage-materials"],
-    queryFn: async () => {
-      const res = await apiRequest.fetchAll<WastageMaterialLog>("wastage-materials");
-      return Array.isArray(res) ? res : [];
-    },
+    queryFn: ({ pageParam }) =>
+      apiRequest.fetchPaginated<WastageMaterialLog>(
+        "wastage-materials",
+        pageParam as any,
+        { limit: 20 }
+      ),
+    initialPageParam: null as { lastId: string; lastCreatedAt: string } | null,
+    getNextPageParam: (lastPage) =>
+      lastPage?.nextCursor && lastPage.records?.length > 0 ? lastPage.nextCursor : null,
   });
+
+  const wastageLogsRaw = useMemo(
+    () => wastageLogsQuery.data?.pages.flatMap((p) => p.records ?? []) ?? [],
+    [wastageLogsQuery.data?.pages]
+  );
+  const totalWastageCount = wastageLogsQuery.data?.pages?.[0]?.total;
+  const loadingLogs = wastageLogsQuery.isLoading;
 
   const projectsList = useMemo(() => (Array.isArray(projectsData) ? projectsData : []), [projectsData]);
   const allProducts = useMemo(() => (Array.isArray(allProductsData) ? allProductsData : []), [allProductsData]);
@@ -787,6 +800,14 @@ export default function WastageMaterialLogsPage() {
               )}
             </TableBody>
           </Table>
+          <LoadMoreFooter
+            loadedCount={wastageLogs.length}
+            totalCount={totalWastageCount}
+            hasNextPage={wastageLogsQuery.hasNextPage}
+            isFetchingNextPage={wastageLogsQuery.isFetchingNextPage}
+            onLoadMore={() => wastageLogsQuery.fetchNextPage()}
+            itemLabel="wastage logs"
+          />
         </div>
       </div>
     </div>

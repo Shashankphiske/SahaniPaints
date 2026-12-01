@@ -7,7 +7,7 @@ import { useAuth } from "../../context/AuthContext";
 import type { Labour } from "../../types/master";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { MasterForm } from "./MasterForm";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { LoadMoreFooter } from "../ui/LoadMoreFooter";
 import LabourDashboard from "./LabourDashboard";
 import { useToast } from "../../hooks/use-toast";
 import { apiRequest } from "../../lib/api";
@@ -89,6 +89,7 @@ export default function LaboursPage() {
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
+    totalCount,
     triggerSearch,
     forceServerSearch,
     isServerSearching,
@@ -194,24 +195,16 @@ export default function LaboursPage() {
           }}
         />
 
-        {hasNextPage && (
-          <div className="flex justify-center pt-4">
-            <button
-              onClick={() => fetchNextPage()}
-              disabled={isFetchingNextPage}
-              className="flex flex-col items-center gap-1 text-muted-foreground hover:text-primary transition-colors disabled:opacity-50"
-            >
-              {isFetchingNextPage ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <>
-                  <ChevronDown className="h-5 w-5 animate-bounce" />
-                  <span className="text-xs font-semibold">Load more</span>
-                </>
-              )}
-            </button>
-          </div>
-        )}
+        <div className="rounded-xl border border-border overflow-hidden">
+          <LoadMoreFooter
+            loadedCount={items.length}
+            totalCount={totalCount}
+            hasNextPage={hasNextPage}
+            isFetchingNextPage={isFetchingNextPage}
+            onLoadMore={() => fetchNextPage()}
+            itemLabel="labours"
+          />
+        </div>
       </MasterPageLayout>
 
       <Dialog open={isModalOpen} onOpenChange={closeModal}>

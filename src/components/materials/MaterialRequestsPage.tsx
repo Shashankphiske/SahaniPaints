@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { LoadMoreFooter } from "@/components/ui/LoadMoreFooter";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/context/AuthContext";
@@ -109,7 +110,8 @@ export default function MaterialRequestsPage() {
   const isAdmin = user?.role === "ADMIN";
   const queryClient = useQueryClient();
 
-  const { data: requestsRaw, isLoading, createAsync, update, remove } = useMasterData<LowMaterial>("low-materials");
+  const requestsQuery = useMasterData<LowMaterial>("low-materials");
+  const { data: requestsRaw, isLoading, createAsync, update, remove } = requestsQuery;
   const projectsData = useMasterData<Project>("projects");
   const productsData = useMasterData<Product>("products");
 
@@ -1078,6 +1080,14 @@ export default function MaterialRequestsPage() {
                 })}
               </TableBody>
             </Table>
+            <LoadMoreFooter
+              loadedCount={requests.length}
+              totalCount={requestsQuery.totalCount}
+              hasNextPage={requestsQuery.hasNextPage}
+              isFetchingNextPage={requestsQuery.isFetchingNextPage}
+              onLoadMore={() => requestsQuery.fetchNextPage()}
+              itemLabel="requests"
+            />
           </div>
         )}
       </div>

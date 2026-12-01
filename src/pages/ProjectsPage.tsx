@@ -16,6 +16,7 @@ import { Badge } from "../components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { toast } from "../hooks/use-toast";
 import { SearchableSelect } from "../components/ui/SearchableSelect";
+import { LoadMoreFooter } from "../components/ui/LoadMoreFooter";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { MasterForm } from "../components/masters/MasterForm";
 import {
@@ -771,6 +772,14 @@ export default function ProjectsPage() {
                       ))}
                     </TableBody>
                   </Table>
+                  <LoadMoreFooter
+                    loadedCount={projects.length}
+                    totalCount={projectsData.totalCount}
+                    hasNextPage={projectsData.hasNextPage}
+                    isFetchingNextPage={projectsData.isFetchingNextPage}
+                    onLoadMore={() => projectsData.fetchNextPage()}
+                    itemLabel="projects"
+                  />
                 </div>
               )}
             </CardContent>
@@ -4880,8 +4889,7 @@ function ProfitLossTab({ fullProject, onSelectLabour }: ProfitLossTabProps) {
       const prod = log.product || matchedPP?.product;
       const unitPrice = Number(prod?.price || matchedPP?.rate || 0);
       const qty = Number(log.quantity || 0);
-      const packSizeL = getProductSizeInLitres(prod?.size);
-      const cost = qty * packSizeL * unitPrice;
+      const cost = qty * unitPrice;
 
       if (!map.has(pId)) {
         map.set(pId, {

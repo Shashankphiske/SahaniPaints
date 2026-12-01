@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { prependInfinite, updateInfinite, removeInfinite, type InfiniteCacheData } from "@/lib/infinite-cache";
+import { LoadMoreFooter } from "@/components/ui/LoadMoreFooter";
 import { useMasterData } from "../../hooks/use-master-data";
 import { TYPOGRAPHY } from "@/config/typography";
 import { apiRequest } from "../../lib/api";
@@ -43,13 +45,27 @@ export default function PaymentsPage() {
 
   const projectsList = useMemo(() => (Array.isArray(projectsRaw) ? projectsRaw : []), [projectsRaw]);
 
-  // ── Project payments — cached in React Query so navigating away and back
-  //    does not trigger a full refetch (staleTime = 5 min).
-  const { data: payments = [], isLoading: loading } = useQuery<ProjectPayment[]>({
+  // ── Project payments — paginated 20 rows per batch in React Query
+  const paymentsQuery = useInfiniteQuery({
     queryKey: ["project-payments"],
-    queryFn: () => apiRequest.fetchAll<ProjectPayment>("project-payments"),
+    queryFn: ({ pageParam }) =>
+      apiRequest.fetchPaginated<ProjectPayment>(
+        "project-payments",
+        pageParam as any,
+        { limit: 20 }
+      ),
+    initialPageParam: null as { lastId: string; lastCreatedAt: string } | null,
+    getNextPageParam: (lastPage) =>
+      lastPage?.nextCursor && lastPage.records?.length > 0 ? lastPage.nextCursor : null,
     staleTime: Infinity,
   });
+
+  const payments = useMemo(
+    () => paymentsQuery.data?.pages.flatMap((p) => p.records ?? []) ?? [],
+    [paymentsQuery.data?.pages]
+  );
+  const totalPaymentsCount = paymentsQuery.data?.pages?.[0]?.total;
+  const loading = paymentsQuery.isLoading;
 
   useEffect(() => {
     const channel = supabase
@@ -58,10 +74,9 @@ export default function PaymentsPage() {
         async (payload) => {
           try {
             const newRecord = await apiRequest.execute<ProjectPayment>(`/project-payments/${payload.new.id}`);
-            queryClient.setQueryData<ProjectPayment[]>(["project-payments"], (prev = []) => {
-              if (prev.some((r) => r.id === newRecord.id)) return prev;
-              return [newRecord, ...prev];
-            });
+            queryClient.setQueryData<InfiniteCacheData<ProjectPayment>>(["project-payments"], (old) =>
+              prependInfinite(old, newRecord)
+            );
           } catch {
             queryClient.invalidateQueries({ queryKey: ["project-payments"] });
           }
@@ -69,15 +84,15 @@ export default function PaymentsPage() {
       )
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "project_payments" },
         (payload) => {
-          queryClient.setQueryData<ProjectPayment[]>(["project-payments"], (prev = []) =>
-            prev.filter((r) => r.id !== payload.old.id)
+          queryClient.setQueryData<InfiniteCacheData<ProjectPayment>>(["project-payments"], (old) =>
+            removeInfinite(old, payload.old.id)
           );
         }
       )
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "project_payments" },
         (payload) => {
-          queryClient.setQueryData<ProjectPayment[]>(["project-payments"], (prev = []) =>
-            prev.map((r) => (r.id === payload.new.id ? { ...r, ...payload.new } : r))
+          queryClient.setQueryData<InfiniteCacheData<ProjectPayment>>(["project-payments"], (old) =>
+            updateInfinite(old, payload.new.id, payload.new as Partial<ProjectPayment>)
           );
         }
       )
@@ -159,8 +174,8 @@ export default function PaymentsPage() {
       if (editingItem) {
         const updated = await apiRequest.update<ProjectPayment>("project-payments", editingItem.id, payload);
         // Patch cache in-place
-        queryClient.setQueryData<ProjectPayment[]>(["project-payments"], (prev = []) =>
-          prev.map((item) => (item.id === editingItem.id ? { ...item, ...updated } : item))
+        queryClient.setQueryData<InfiniteCacheData<ProjectPayment>>(["project-payments"], (old) =>
+          updateInfinite(old, editingItem.id, updated)
         );
         // Adjust project paid amount by the difference
         const diff = numericAmount - Number(editingItem.amount || 0);
@@ -187,7 +202,9 @@ export default function PaymentsPage() {
           project: matchedProject ? { name: matchedProject.name } : created.project,
         };
         // Prepend to cache
-        queryClient.setQueryData<ProjectPayment[]>(["project-payments"], (prev = []) => [completeRecord, ...prev]);
+        queryClient.setQueryData<InfiniteCacheData<ProjectPayment>>(["project-payments"], (old) =>
+          prependInfinite(old, completeRecord)
+        );
         // Add to project paid amount in cache
         queryClient.setQueriesData<any>({ queryKey: ["projects_infinite"] }, (old: any) => {
           if (!old) return old;
@@ -219,8 +236,8 @@ export default function PaymentsPage() {
     try {
       await apiRequest.delete("project-payments", id);
       // Remove from cache
-      queryClient.setQueryData<ProjectPayment[]>(["project-payments"], (prev = []) =>
-        prev.filter((item) => item.id !== id)
+      queryClient.setQueryData<InfiniteCacheData<ProjectPayment>>(["project-payments"], (old) =>
+        removeInfinite(old, id)
       );
       // Subtract from project paid amount in cache
       queryClient.setQueriesData<any>({ queryKey: ["projects_infinite"] }, (old: any) => {
@@ -498,6 +515,14 @@ export default function PaymentsPage() {
               )}
             </TableBody>
           </Table>
+          <LoadMoreFooter
+            loadedCount={payments.length}
+            totalCount={totalPaymentsCount}
+            hasNextPage={paymentsQuery.hasNextPage}
+            isFetchingNextPage={paymentsQuery.isFetchingNextPage}
+            onLoadMore={() => paymentsQuery.fetchNextPage()}
+            itemLabel="payments"
+          />
         </CardContent>
       </Card>
 

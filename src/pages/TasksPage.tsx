@@ -7,7 +7,7 @@ import { useMasterData } from "../hooks/use-master-data";
 import type { Task } from "../types/master";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { MasterForm } from "../components/masters/MasterForm";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { LoadMoreFooter } from "../components/ui/LoadMoreFooter";
 
 // Format date helper: "dd MMM yyyy"
 const formatDate = (dateStr: any) => {
@@ -47,6 +47,7 @@ export default function TasksPage({ projectId }: { projectId?: string }) {
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
+    totalCount,
     forceServerSearch,
     isServerSearching,
   } = useMasterData<Task>("tasks", true, { projectId }, true);
@@ -213,24 +214,16 @@ export default function TasksPage({ projectId }: { projectId?: string }) {
           }}
         />
 
-        {hasNextPage && (
-          <div className="flex justify-center pt-4">
-            <button
-              onClick={() => fetchNextPage()}
-              disabled={isFetchingNextPage}
-              className="flex flex-col items-center gap-1 text-muted-foreground hover:text-primary transition-colors disabled:opacity-50"
-            >
-              {isFetchingNextPage ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <>
-                  <ChevronDown className="h-5 w-5 animate-bounce" />
-                  <span className="text-xs font-semibold">Load more</span>
-                </>
-              )}
-            </button>
-          </div>
-        )}
+        <div className="rounded-xl border border-border overflow-hidden">
+          <LoadMoreFooter
+            loadedCount={filtered.length}
+            totalCount={totalCount}
+            hasNextPage={hasNextPage}
+            isFetchingNextPage={isFetchingNextPage}
+            onLoadMore={() => fetchNextPage()}
+            itemLabel="tasks"
+          />
+        </div>
       </MasterPageLayout>
 
       <Dialog open={isModalOpen} onOpenChange={closeModal}>

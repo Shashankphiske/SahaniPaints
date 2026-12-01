@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { prependInfinite, upsertInfinite, removeInfinite, type InfiniteCacheData } from "@/lib/infinite-cache";
+import { LoadMoreFooter } from "../ui/LoadMoreFooter";
 import { useMasterData } from "../../hooks/use-master-data";
 import { TYPOGRAPHY } from "@/config/typography";
 import { useAuth } from "../../context/AuthContext";
@@ -80,13 +82,27 @@ export default function LabourAttendancePage() {
 
   const queryClient = useQueryClient();
 
-  // ── Labour attendance — cached in React Query so navigating away and back
-  //    does not trigger a full refetch (staleTime = Infinity).
-  const { data: attendanceList = [], isLoading: loadingAttendance } = useQuery<LabourAttendance[]>({
+  // ── Labour attendance — paginated 20 rows per batch in React Query
+  const attendanceQuery = useInfiniteQuery({
     queryKey: ["labour-attendance"],
-    queryFn: () => apiRequest.fetchAll<LabourAttendance>("labour-attendance", { limit: 10000 }),
+    queryFn: ({ pageParam }) =>
+      apiRequest.fetchPaginated<LabourAttendance>(
+        "labour-attendance",
+        pageParam as any,
+        { limit: 20 }
+      ),
+    initialPageParam: null as { lastId: string; lastCreatedAt: string } | null,
+    getNextPageParam: (lastPage) =>
+      lastPage?.nextCursor && lastPage.records?.length > 0 ? lastPage.nextCursor : null,
     staleTime: Infinity,
   });
+
+  const attendanceList = useMemo(
+    () => attendanceQuery.data?.pages.flatMap((p) => p.records ?? []) ?? [],
+    [attendanceQuery.data?.pages]
+  );
+  const totalAttendanceCount = attendanceQuery.data?.pages?.[0]?.total;
+  const loadingAttendance = attendanceQuery.isLoading;
 
   // Real-time synchronization of project payments and ledger records via Supabase
   useEffect(() => {
@@ -96,10 +112,9 @@ export default function LabourAttendancePage() {
         async (payload) => {
           try {
             const newRecord = await apiRequest.execute<LabourAttendance>(`/labour-attendance/${payload.new.id}`);
-            queryClient.setQueryData<LabourAttendance[]>(["labour-attendance"], (prev = []) => {
-              if (prev.some((r) => r.id === newRecord.id)) return prev;
-              return [newRecord, ...prev];
-            });
+            queryClient.setQueryData<InfiniteCacheData<LabourAttendance>>(["labour-attendance"], (old) =>
+              prependInfinite(old, newRecord)
+            );
           } catch {
             queryClient.invalidateQueries({ queryKey: ["labour-attendance"] });
           }
@@ -107,8 +122,8 @@ export default function LabourAttendancePage() {
       )
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "labour_attendance" },
         (payload) => {
-          queryClient.setQueryData<LabourAttendance[]>(["labour-attendance"], (prev = []) =>
-            prev.filter((item) => item.id !== payload.old.id)
+          queryClient.setQueryData<InfiniteCacheData<LabourAttendance>>(["labour-attendance"], (old) =>
+            removeInfinite(old, payload.old.id)
           );
         }
       )
@@ -360,10 +375,9 @@ export default function LabourAttendancePage() {
     }
 
     if (successCount > 0) {
-      queryClient.setQueryData<LabourAttendance[]>(["labour-attendance"], (prev = []) => {
-        const filteredPrev = prev.filter((r) => !newRecords.some((nr) => nr.id === r.id));
-        return [...newRecords, ...filteredPrev];
-      });
+      queryClient.setQueryData<InfiniteCacheData<LabourAttendance>>(["labour-attendance"], (old) =>
+        upsertInfinite(old, newRecords)
+      );
       toast({
         title: "Attendance marked",
         description: `Successfully added ${successCount} worker(s) to today's site.`,
@@ -382,8 +396,8 @@ export default function LabourAttendancePage() {
 
     try {
       await apiRequest.delete("labour-attendance", attendanceId);
-      queryClient.setQueryData<LabourAttendance[]>(["labour-attendance"], (prev = []) =>
-        prev.filter((a) => a.id !== attendanceId)
+      queryClient.setQueryData<InfiniteCacheData<LabourAttendance>>(["labour-attendance"], (old) =>
+        removeInfinite(old, attendanceId)
       );
       toast({
         title: "Attendance removed",
@@ -506,10 +520,9 @@ export default function LabourAttendancePage() {
         };
       });
 
-      queryClient.setQueryData<LabourAttendance[]>(["labour-attendance"], (prev = []) => {
-        const filteredPrev = prev.filter((r) => !formattedResults.some((fr) => fr.id === r.id));
-        return [...formattedResults, ...filteredPrev];
-      });
+      queryClient.setQueryData<InfiniteCacheData<LabourAttendance>>(["labour-attendance"], (old) =>
+        upsertInfinite(old, formattedResults)
+      );
       toast({
         title: "Attendance copied",
         description: `Successfully copied ${formattedResults.length} labourers' attendance.`,
@@ -1022,6 +1035,14 @@ export default function LabourAttendancePage() {
                     )}
                   </tbody>
                 </table>
+                <LoadMoreFooter
+                  loadedCount={attendanceList.length}
+                  totalCount={totalAttendanceCount}
+                  hasNextPage={attendanceQuery.hasNextPage}
+                  isFetchingNextPage={attendanceQuery.isFetchingNextPage}
+                  onLoadMore={() => attendanceQuery.fetchNextPage()}
+                  itemLabel="attendance records"
+                />
               </div>
             )}
           </div>

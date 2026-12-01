@@ -151,3 +151,19 @@ frontend/
 - **UI state** (open/closed modals, selected tab, form input values) is managed with `useState` and `useReducer` locally within components.
 - **Auth state** is global context (AuthContext), set once on login and cleared on logout.
 - There is no global Redux store or Zustand store.
+
+---
+
+## 8. Pagination & Searchable Dropdown Conventions
+
+### List / Table Pagination (`limit: 20` + `LoadMoreFooter`)
+- All paginated list views (`useMasterData` and `useInfiniteQuery` pages) fetch **20 rows per batch** (`limit: 20`) using cursor pagination (`lastId`, `lastCreatedAt`).
+- Tables render a shared `<LoadMoreFooter>` (`src/components/ui/LoadMoreFooter.tsx`) showing `<loaded> of <total> <items> loaded` and a down-arrow **Load more** button that triggers `fetchNextPage()` for the next 20 rows.
+- Applied across Master pages (`MasterPageLayout`), `ProjectsPage`, `MaterialLogsPage`, `MaterialRequestsPage`, `WastageMaterialLogsPage`, `PaymentsPage`, `ContractorPaymentsPage`, and `LabourAttendancePage`.
+
+### Searchable Dropdowns (`SearchableSelect`)
+- `src/components/ui/SearchableSelect.tsx` renders a **centered modal card** via `createPortal(..., document.body)` instead of an inline dropdown.
+- Shows **20 rows** initially (`PAGE_SIZE = 20`), with a footer showing `X of <total> shown` and a down-arrow **Load more** button wired to both local slicing and backend `fetchNextPage()` (`hasMoreBackend` / `onLoadMore`).
+- Typing filters cached options locally; pressing **Enter** triggers backend search (`onEnter` -> `forceServerSearch`), and clearing/closing resets any active server search.
+- Options with multiple `variants` (e.g. products with multiple pack sizes) prompt a **"Choose Pack Size"** step inside the modal before closing.
+- Native `pointerdown`, `focusin`, `focusout`, `wheel`, and `touchmove` listeners on the portal root isolate it from parent Radix `<Dialog>` scroll-locks and focus traps.

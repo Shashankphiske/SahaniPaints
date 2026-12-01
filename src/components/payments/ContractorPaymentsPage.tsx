@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { prependInfinite, updateInfinite, removeInfinite, type InfiniteCacheData } from "@/lib/infinite-cache";
+import { LoadMoreFooter } from "../ui/LoadMoreFooter";
 import { useMasterData } from "../../hooks/use-master-data";
 import { TYPOGRAPHY } from "@/config/typography";
 import { apiRequest } from "../../lib/api";
@@ -67,18 +69,45 @@ export default function ContractorPaymentsPage() {
   const contractorsList = useMemo(() => (Array.isArray(contractorsRaw) ? contractorsRaw : []), [contractorsRaw]);
   const laboursList = useMemo(() => (Array.isArray(laboursRaw) ? laboursRaw : []), [laboursRaw]);
 
-  // Combined ledger state cached in React Query
-  const { data: contractorPayments = [], isLoading: loadingContractors } = useQuery<ContractorPayment[]>({
+  // Combined ledger state cached in React Query (20 rows per batch)
+  const contractorPaymentsQuery = useInfiniteQuery({
     queryKey: ["contractor-payments"],
-    queryFn: () => apiRequest.fetchAll<ContractorPayment>("contractor-payments"),
+    queryFn: ({ pageParam }) =>
+      apiRequest.fetchPaginated<ContractorPayment>(
+        "contractor-payments",
+        pageParam as any,
+        { limit: 20 }
+      ),
+    initialPageParam: null as { lastId: string; lastCreatedAt: string } | null,
+    getNextPageParam: (lastPage) =>
+      lastPage?.nextCursor && lastPage.records?.length > 0 ? lastPage.nextCursor : null,
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: labourPayments = [], isLoading: loadingLabours } = useQuery<LabourPayment[]>({
+  const labourPaymentsQuery = useInfiniteQuery({
     queryKey: ["labour-payments"],
-    queryFn: () => apiRequest.fetchAll<LabourPayment>("labour-payments"),
+    queryFn: ({ pageParam }) =>
+      apiRequest.fetchPaginated<LabourPayment>(
+        "labour-payments",
+        pageParam as any,
+        { limit: 20 }
+      ),
+    initialPageParam: null as { lastId: string; lastCreatedAt: string } | null,
+    getNextPageParam: (lastPage) =>
+      lastPage?.nextCursor && lastPage.records?.length > 0 ? lastPage.nextCursor : null,
     staleTime: 5 * 60 * 1000,
   });
+
+  const contractorPayments = useMemo(
+    () => contractorPaymentsQuery.data?.pages.flatMap((p) => p.records ?? []) ?? [],
+    [contractorPaymentsQuery.data?.pages]
+  );
+  const labourPayments = useMemo(
+    () => labourPaymentsQuery.data?.pages.flatMap((p) => p.records ?? []) ?? [],
+    [labourPaymentsQuery.data?.pages]
+  );
+  const loadingContractors = contractorPaymentsQuery.isLoading;
+  const loadingLabours = labourPaymentsQuery.isLoading;
 
   const loading = loadingContractors || loadingLabours;
 
@@ -248,8 +277,8 @@ export default function ContractorPaymentsPage() {
             project: matchedProject ? { name: matchedProject.name } : (projectId ? { name: projectDisplay } : undefined),
           } as ContractorPayment;
 
-          queryClient.setQueryData<ContractorPayment[]>(["contractor-payments"], (prev = []) =>
-            prev.map((item) => (item.id === editingItem.id ? completeUpdated : item))
+          queryClient.setQueryData<InfiniteCacheData<ContractorPayment>>(["contractor-payments"], (old) =>
+            updateInfinite(old, editingItem.id, completeUpdated)
           );
           queryClient.invalidateQueries({ queryKey: ["contractor-payments_infinite"] });
           toast({ title: "Payout Updated", description: "Contractor payment record updated successfully." });
@@ -263,10 +292,9 @@ export default function ContractorPaymentsPage() {
             project: matchedProject ? { name: matchedProject.name } : (projectId ? { name: projectDisplay } : undefined),
           } as ContractorPayment;
 
-          queryClient.setQueryData<ContractorPayment[]>(["contractor-payments"], (prev = []) => [
-            completeRecord,
-            ...prev.filter((p) => p.id !== created.id),
-          ]);
+          queryClient.setQueryData<InfiniteCacheData<ContractorPayment>>(["contractor-payments"], (old) =>
+            prependInfinite(old, completeRecord)
+          );
           queryClient.invalidateQueries({ queryKey: ["contractor-payments_infinite"] });
           toast({ title: "Payout Recorded", description: `Recorded contractor payout of ₹${fmt(numericAmount)}.` });
         }
@@ -295,8 +323,8 @@ export default function ContractorPaymentsPage() {
             project: matchedProject ? { name: matchedProject.name } : (projectId ? { name: projectDisplay } : undefined),
           } as LabourPayment;
 
-          queryClient.setQueryData<LabourPayment[]>(["labour-payments"], (prev = []) =>
-            prev.map((item) => (item.id === editingItem.id ? completeUpdated : item))
+          queryClient.setQueryData<InfiniteCacheData<LabourPayment>>(["labour-payments"], (old) =>
+            updateInfinite(old, editingItem.id, completeUpdated)
           );
           queryClient.invalidateQueries({ queryKey: ["labour-payments_infinite"] });
           toast({ title: "Payout Updated", description: "Labour wage payout record updated successfully." });
@@ -310,10 +338,9 @@ export default function ContractorPaymentsPage() {
             project: matchedProject ? { name: matchedProject.name } : (projectId ? { name: projectDisplay } : undefined),
           } as LabourPayment;
 
-          queryClient.setQueryData<LabourPayment[]>(["labour-payments"], (prev = []) => [
-            completeRecord,
-            ...prev.filter((p) => p.id !== created.id),
-          ]);
+          queryClient.setQueryData<InfiniteCacheData<LabourPayment>>(["labour-payments"], (old) =>
+            prependInfinite(old, completeRecord)
+          );
           queryClient.invalidateQueries({ queryKey: ["labour-payments_infinite"] });
           toast({ title: "Payout Recorded", description: `Recorded labour wage payout of ₹${fmt(numericAmount)}.` });
         }
@@ -333,14 +360,14 @@ export default function ContractorPaymentsPage() {
     try {
       if (payment.payeeType === "CONTRACTOR") {
         await apiRequest.delete("contractor-payments", payment.id);
-        queryClient.setQueryData<ContractorPayment[]>(["contractor-payments"], (prev = []) =>
-          prev.filter((item) => item.id !== payment.id)
+        queryClient.setQueryData<InfiniteCacheData<ContractorPayment>>(["contractor-payments"], (old) =>
+          removeInfinite(old, payment.id)
         );
         queryClient.invalidateQueries({ queryKey: ["contractor-payments_infinite"] });
       } else {
         await apiRequest.delete("labour-payments", payment.id);
-        queryClient.setQueryData<LabourPayment[]>(["labour-payments"], (prev = []) =>
-          prev.filter((item) => item.id !== payment.id)
+        queryClient.setQueryData<InfiniteCacheData<LabourPayment>>(["labour-payments"], (old) =>
+          removeInfinite(old, payment.id)
         );
         queryClient.invalidateQueries({ queryKey: ["labour-payments_infinite"] });
       }
@@ -737,6 +764,23 @@ export default function ContractorPaymentsPage() {
               )}
             </TableBody>
           </Table>
+          <LoadMoreFooter
+            loadedCount={contractorPayments.length + labourPayments.length}
+            totalCount={
+              contractorPaymentsQuery.data?.pages?.[0]?.total !== undefined ||
+              labourPaymentsQuery.data?.pages?.[0]?.total !== undefined
+                ? (contractorPaymentsQuery.data?.pages?.[0]?.total ?? contractorPayments.length) +
+                  (labourPaymentsQuery.data?.pages?.[0]?.total ?? labourPayments.length)
+                : undefined
+            }
+            hasNextPage={Boolean(contractorPaymentsQuery.hasNextPage || labourPaymentsQuery.hasNextPage)}
+            isFetchingNextPage={contractorPaymentsQuery.isFetchingNextPage || labourPaymentsQuery.isFetchingNextPage}
+            onLoadMore={() => {
+              if (contractorPaymentsQuery.hasNextPage) contractorPaymentsQuery.fetchNextPage();
+              if (labourPaymentsQuery.hasNextPage) labourPaymentsQuery.fetchNextPage();
+            }}
+            itemLabel="payouts"
+          />
         </CardContent>
       </Card>
 

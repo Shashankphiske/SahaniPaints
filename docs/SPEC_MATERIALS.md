@@ -35,3 +35,11 @@ The Materials module provides three dedicated pages for tracking material consum
   - `projectName`, `material`, `color`, `shade`, `quantity`, `remarks`, `date`.
 - Supports filtering by project and searching across material, color, shade, and remarks.
 
+
+
+---
+
+## Updates (20-Row Pagination & Searchable Dropdowns)
+
+- **Material Usage Logs (`MaterialLogsPage`)**, **Material Requests (`MaterialRequestsPage`)**, and **Wastage Material Logs (`WastageMaterialLogsPage`)** all fetch **20 rows per batch** (`limit: 20`) via cursor pagination (`useInfiniteQuery` / `useMasterData`) and render `<LoadMoreFooter>` with a down-arrow **Load more** button at the bottom of each table.
+- All project and product dropdowns use the centered `SearchableSelect` modal with 20-row pagination, Enter-to-search backend queries, and an in-modal **"Choose Pack Size"** prompt for multi-size products.
