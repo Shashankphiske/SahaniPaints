@@ -4872,7 +4872,7 @@ function ProfitLossTab({ fullProject, onSelectLabour }: ProfitLossTabProps) {
   // Agreed price
   const agreedPrice = Number(fullProject.agreedPrice || fullProject.totalAmount || 0);
 
-  // Group material consumption on site by product
+  // Group actual material usage logs on site by product (exclude quoted Measurements / projectProducts)
   const materialConsumptionList = useMemo(() => {
     const materialLogs = fullProject.materialLogs ?? [];
     const projectProducts = fullProject.projectProducts ?? [];
@@ -4888,12 +4888,11 @@ function ProfitLossTab({ fullProject, onSelectLabour }: ProfitLossTabProps) {
       logsCount: number;
     }>();
 
-    // 1. Process all material logs for this site
     materialLogs.forEach((log: any) => {
       const pId = log.productId;
       const matchedPP = projectProducts.find((pp: any) => pp.productId === pId);
       const prod = log.product || matchedPP?.product;
-      const unitPrice = Number(prod?.price || matchedPP?.rate || 0);
+      const unitPrice = Number(prod?.price || 0);
       const qty = Number(log.quantity || 0);
       const cost = qty * unitPrice;
 
@@ -4901,7 +4900,7 @@ function ProfitLossTab({ fullProject, onSelectLabour }: ProfitLossTabProps) {
         map.set(pId, {
           productId: pId,
           productName: prod?.name || "Paint Product",
-          brandName: prod?.brand?.name || "",
+          brandName: prod?.brand?.name || matchedPP?.product?.brand?.name || "",
           size: prod?.size || "1ltr",
           unitPrice,
           totalQuantity: 0,
@@ -4913,27 +4912,6 @@ function ProfitLossTab({ fullProject, onSelectLabour }: ProfitLossTabProps) {
       existing.totalQuantity += qty;
       existing.totalCost += cost;
       existing.logsCount += 1;
-    });
-
-    // 2. Also include any project products that have no material logs yet (fallback to allocated rate * area)
-    projectProducts.forEach((pp: any) => {
-      const pId = pp.productId;
-      if (!map.has(pId)) {
-        const prod = pp.product;
-        const rate = Number(pp.rate || prod?.price || 0);
-        const area = Number(pp.area || 0);
-        const cost = rate * area;
-        map.set(pId, {
-          productId: pId,
-          productName: prod?.name || "Paint Product",
-          brandName: prod?.brand?.name || "",
-          size: prod?.size || pp.unit || "sq.ft",
-          unitPrice: rate,
-          totalQuantity: 0,
-          totalCost: cost,
-          logsCount: 0,
-        });
-      }
     });
 
     return Array.from(map.values()).sort((a, b) => b.totalCost - a.totalCost);
@@ -5212,7 +5190,7 @@ function ProfitLossTab({ fullProject, onSelectLabour }: ProfitLossTabProps) {
                           {m.unitPrice > 0 ? `₹${fmt(m.unitPrice)}` : "—"}
                         </TableCell>
                         <TableCell className="text-center font-semibold">
-                          {m.totalQuantity > 0 ? `${m.totalQuantity} Packs` : (m.logsCount === 0 ? "Allocated" : "—")}
+                          {m.totalQuantity > 0 ? `${m.totalQuantity} Packs` : "—"}
                         </TableCell>
                         <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
                           ₹{fmt(m.totalCost)}
