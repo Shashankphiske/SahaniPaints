@@ -820,9 +820,11 @@ export default function MaterialRequestsPage() {
           <div className="text-center py-12 text-muted-foreground text-xs italic bg-slate-50/50 dark:bg-zinc-900/30 rounded-xl border border-dashed border-border/60">
             No material requests found {statusFilter !== "active" ? `for filter "${statusFilter.replace("_", " ")}"` : ""}.
           </div>
-        ) : viewMode === "cards" ? (
-          /* Cards View */
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        ) : (
+          <>
+            {viewMode === "cards" ? (
+              /* Cards View */
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {filteredRequests.map((req) => {
               const requestItems = parseRequestItems(req.material, req.quantity);
 
@@ -1080,15 +1082,19 @@ export default function MaterialRequestsPage() {
                 })}
               </TableBody>
             </Table>
-            <LoadMoreFooter
-              loadedCount={requests.length}
-              totalCount={requestsQuery.totalCount}
-              hasNextPage={requestsQuery.hasNextPage}
-              isFetchingNextPage={requestsQuery.isFetchingNextPage}
-              onLoadMore={() => requestsQuery.fetchNextPage()}
-              itemLabel="requests"
-            />
           </div>
+            )}
+            <div className="rounded-xl border border-border overflow-hidden">
+              <LoadMoreFooter
+                loadedCount={requests.length}
+                totalCount={requestsQuery.totalCount}
+                hasNextPage={requestsQuery.hasNextPage}
+                isFetchingNextPage={requestsQuery.isFetchingNextPage}
+                onLoadMore={() => requestsQuery.fetchNextPage()}
+                itemLabel="requests"
+              />
+            </div>
+          </>
         )}
       </div>
     </div>

@@ -551,8 +551,10 @@ export default function ProjectsPage() {
                   <h3 className="font-bold text-slate-700 dark:text-slate-300">No Projects Found</h3>
                   <p className="text-sm max-w-sm mx-auto">Create a new painting contract to start managing material selection and attendance ledger.</p>
                 </div>
-              ) : viewMode === "cards" ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              ) : (
+                <>
+                  {viewMode === "cards" ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                   {filteredProjects.map((project) => {
                     const finalTotal = Number(project.agreedPrice ?? project.totalAmount ?? 0);
                     const originalTotal = Number(project.totalAmount ?? 0);
@@ -772,15 +774,19 @@ export default function ProjectsPage() {
                       ))}
                     </TableBody>
                   </Table>
-                  <LoadMoreFooter
-                    loadedCount={projects.length}
-                    totalCount={projectsData.totalCount}
-                    hasNextPage={projectsData.hasNextPage}
-                    isFetchingNextPage={projectsData.isFetchingNextPage}
-                    onLoadMore={() => projectsData.fetchNextPage()}
-                    itemLabel="projects"
-                  />
                 </div>
+              )}
+                  <div className="mt-4 rounded-xl border border-border overflow-hidden">
+                    <LoadMoreFooter
+                      loadedCount={projects.length}
+                      totalCount={projectsData.totalCount}
+                      hasNextPage={projectsData.hasNextPage}
+                      isFetchingNextPage={projectsData.isFetchingNextPage}
+                      onLoadMore={() => projectsData.fetchNextPage()}
+                      itemLabel="projects"
+                    />
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>

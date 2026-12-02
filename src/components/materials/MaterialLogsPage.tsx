@@ -22,6 +22,7 @@ import {
   Trash2,
   Package,
   ChevronDown,
+  ChevronRight,
   ClipboardList,
   SlidersHorizontal,
   ArrowLeft,
@@ -57,6 +58,22 @@ interface QueuedMaterial {
   unit: string;
 }
 
+interface ProjectLogSummary {
+  projectId: string;
+  projectName: string;
+  totalItems: number;
+  totalValue?: number;
+  latestDate?: string;
+}
+
+interface DateLogSummary {
+  date: string;
+  projectId: string;
+  projectName: string;
+  totalItems: number;
+  totalValue?: number;
+}
+
 export default function MaterialLogsPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
@@ -66,39 +83,16 @@ export default function MaterialLogsPage() {
   const allProductsData = allProductsQuery.data;
 
   const queryClient = useQueryClient();
-  const logsQuery = useInfiniteQuery({
-    queryKey: ["material-logs"],
-    queryFn: ({ pageParam }) =>
-      apiRequest.fetchPaginated<ProjectMaterialLog>(
-        "project-material-logs",
-        pageParam as any,
-        { limit: 20 }
-      ),
-    initialPageParam: null as { lastId: string; lastCreatedAt: string } | null,
-    getNextPageParam: (lastPage) =>
-      lastPage?.nextCursor && lastPage.records?.length > 0 ? lastPage.nextCursor : null,
-    staleTime: Infinity,
-  });
-
-  const logsList = useMemo(
-    () => logsQuery.data?.pages.flatMap((p) => p.records ?? []) ?? [],
-    [logsQuery.data?.pages]
-  );
-  const totalLogsCount = logsQuery.data?.pages?.[0]?.total;
-  const loadingLogs = logsQuery.isLoading;
-
   const { toast } = useToast();
 
   const projectsList = useMemo(() => (Array.isArray(projectsData) ? projectsData : []), [projectsData]);
   const allProducts = useMemo(() => (Array.isArray(allProductsData) ? allProductsData : []), [allProductsData]);
 
-  // Main navigation modes: "ledger" (default list), "detail" (view date group), or "add" (direct add view)
+  // Main navigation modes:
+  // Level 1: project ledger (default), Level 2: selectedProjectView (dates), Level 3: selectedDetailGroup (date items), or Add Mode
   const [isAddMode, setIsAddMode] = useState(false);
-  const [selectedDetailGroup, setSelectedDetailGroup] = useState<{
-    date: string;
-    projectId: string;
-    projectName: string;
-  } | null>(null);
+  const [selectedProjectView, setSelectedProjectView] = useState<ProjectLogSummary | null>(null);
+  const [selectedDetailGroup, setSelectedDetailGroup] = useState<DateLogSummary | null>(null);
 
   // Form Fields State
   const [currentDate, setCurrentDate] = useState(() => {
@@ -216,59 +210,11 @@ export default function MaterialLogsPage() {
       .channel("db-material-logs-sync")
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "project_material_logs" },
-        async (payload) => {
-          try {
-            const newRecord = await apiRequest.execute<ProjectMaterialLog>(
-              `/project-material-logs/${payload.new.id}`
-            );
-            queryClient.setQueryData<any>(["material-logs"], (old: any) => {
-              if (!old?.pages?.length) return old;
-              const alreadyExists = old.pages.some((p: any) =>
-                (p.records ?? []).some((r: ProjectMaterialLog) => r.id === newRecord.id)
-              );
-              if (alreadyExists) return old;
-              const pages = [...old.pages];
-              pages[0] = { ...pages[0], records: [newRecord, ...(pages[0].records ?? [])] };
-              return { ...old, pages };
-            });
-          } catch {
-            queryClient.invalidateQueries({ queryKey: ["material-logs"] });
-          }
-        }
-      )
-      .on(
-        "postgres_changes",
-        { event: "DELETE", schema: "public", table: "project_material_logs" },
-        (payload) => {
-          queryClient.setQueryData<any>(["material-logs"], (old: any) => {
-            if (!old?.pages) return old;
-            return {
-              ...old,
-              pages: old.pages.map((p: any) => ({
-                ...p,
-                records: (p.records ?? []).filter((r: ProjectMaterialLog) => r.id !== payload.old.id),
-              })),
-            };
-          });
-        }
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "project_material_logs" },
-        (payload) => {
-          queryClient.setQueryData<any>(["material-logs"], (old: any) => {
-            if (!old?.pages) return old;
-            return {
-              ...old,
-              pages: old.pages.map((p: any) => ({
-                ...p,
-                records: (p.records ?? []).map((r: ProjectMaterialLog) =>
-                  r.id === payload.new.id ? { ...r, ...payload.new } : r
-                ),
-              })),
-            };
-          });
+        { event: "*", schema: "public", table: "project_material_logs" },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["material-logs-projects"] });
+          queryClient.invalidateQueries({ queryKey: ["material-logs-dates"] });
+          queryClient.invalidateQueries({ queryKey: ["material-logs-items"] });
         }
       )
       .subscribe();
@@ -277,6 +223,108 @@ export default function MaterialLogsPage() {
       supabase.removeChannel(channel);
     };
   }, [queryClient]);
+
+  // Debounced search strings so server-side grouped/paginated queries stay responsive
+  const [debouncedSiteSearch, setDebouncedSiteSearch] = useState("");
+  const [debouncedProductFilter, setDebouncedProductFilter] = useState("");
+  const [debouncedDetailSearch, setDebouncedDetailSearch] = useState("");
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSiteSearch(siteSearch.trim()), 250);
+    return () => clearTimeout(t);
+  }, [siteSearch]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedProductFilter(filterSearch.trim()), 250);
+    return () => clearTimeout(t);
+  }, [filterSearch]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedDetailSearch(detailProductSearch.trim()), 250);
+    return () => clearTimeout(t);
+  }, [detailProductSearch]);
+
+  // Level 1: Grouped project summaries (paginated)
+  const projectSummariesQuery = useInfiniteQuery({
+    queryKey: ["material-logs-projects", debouncedSiteSearch, debouncedProductFilter, filterProjectId, filterDate],
+    queryFn: ({ pageParam }) =>
+      apiRequest.fetchOffsetPaginated<ProjectLogSummary>(
+        "project-material-logs/summary/projects",
+        pageParam as number,
+        {
+          limit: 20,
+          search: debouncedSiteSearch || undefined,
+          productSearch: debouncedProductFilter || undefined,
+          projectId: filterProjectId || undefined,
+          date: filterDate || undefined,
+        }
+      ),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) => lastPage.nextOffset ?? undefined,
+    staleTime: Infinity,
+  });
+
+  const projectSummaries = useMemo(
+    () => projectSummariesQuery.data?.pages.flatMap((p) => p.records ?? []) ?? [],
+    [projectSummariesQuery.data?.pages]
+  );
+  const totalProjectsCount = projectSummariesQuery.data?.pages?.[0]?.total;
+  const loadingProjects = projectSummariesQuery.isLoading;
+
+  // Level 2: Grouped date summaries for selected project (paginated)
+  const dateSummariesQuery = useInfiniteQuery({
+    queryKey: ["material-logs-dates", selectedProjectView?.projectId, filterDate, debouncedProductFilter],
+    enabled: Boolean(selectedProjectView && !selectedDetailGroup && !isAddMode),
+    queryFn: ({ pageParam }) =>
+      apiRequest.fetchOffsetPaginated<DateLogSummary>(
+        "project-material-logs/summary/dates",
+        pageParam as number,
+        {
+          projectId: selectedProjectView!.projectId,
+          limit: 20,
+          date: filterDate || undefined,
+          productSearch: debouncedProductFilter || undefined,
+        }
+      ),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) => lastPage.nextOffset ?? undefined,
+    staleTime: Infinity,
+  });
+
+  const dateSummaries = useMemo(
+    () => dateSummariesQuery.data?.pages.flatMap((p) => p.records ?? []) ?? [],
+    [dateSummariesQuery.data?.pages]
+  );
+  const totalDatesCount = dateSummariesQuery.data?.pages?.[0]?.total;
+  const loadingDates = dateSummariesQuery.isLoading;
+
+  // Level 3: Individual items for selected (projectId, date) (paginated)
+  const detailItemsQuery = useInfiniteQuery({
+    queryKey: ["material-logs-items", selectedDetailGroup?.projectId, selectedDetailGroup?.date, debouncedDetailSearch],
+    enabled: Boolean(selectedDetailGroup && !isAddMode),
+    queryFn: ({ pageParam }) =>
+      apiRequest.fetchPaginated<ProjectMaterialLog>(
+        "project-material-logs",
+        pageParam as any,
+        {
+          limit: 20,
+          projectId: selectedDetailGroup!.projectId,
+          date: selectedDetailGroup!.date,
+          ...(debouncedDetailSearch ? { search: debouncedDetailSearch } : {}),
+        }
+      ),
+    initialPageParam: null as { lastId: string; lastCreatedAt: string } | null,
+    getNextPageParam: (lastPage) =>
+      lastPage?.nextCursor && lastPage.records?.length > 0 ? lastPage.nextCursor : null,
+    staleTime: Infinity,
+  });
+
+  const detailItems = useMemo(
+    () => detailItemsQuery.data?.pages.flatMap((p) => p.records ?? []) ?? [],
+    [detailItemsQuery.data?.pages]
+  );
+  const totalDetailItemsCount = detailItemsQuery.data?.pages?.[0]?.total;
+  const loadingDetailItems = detailItemsQuery.isLoading;
 
   // Add a product to the staging queue (or increment if already queued)
   const handleQueueProduct = (product: Product & { allocatedArea?: number; unit?: string }) => {
@@ -395,12 +443,39 @@ export default function MaterialLogsPage() {
     }
 
     if (successCount > 0) {
-      queryClient.setQueryData<any>(["material-logs"], (old: any) => {
-        if (!old?.pages?.length) return old;
-        const pages = [...old.pages];
-        pages[0] = { ...pages[0], records: [...newRecords, ...(pages[0].records ?? [])] };
-        return { ...old, pages };
-      });
+      queryClient.invalidateQueries({ queryKey: ["material-logs-projects"] });
+      queryClient.invalidateQueries({ queryKey: ["material-logs-dates"] });
+      queryClient.invalidateQueries({ queryKey: ["material-logs-items"] });
+      const addedValue = newRecords.reduce(
+        (sum, r) => sum + Number(r.quantity || 0) * Number(r.product?.price || 0),
+        0
+      );
+      if (selectedProjectView && selectedProjectView.projectId === activeProject.id) {
+        setSelectedProjectView((prev) =>
+          prev
+            ? {
+                ...prev,
+                totalItems: prev.totalItems + successCount,
+                ...(prev.totalValue !== undefined ? { totalValue: prev.totalValue + addedValue } : {}),
+              }
+            : prev
+        );
+      }
+      if (
+        selectedDetailGroup &&
+        selectedDetailGroup.projectId === activeProject.id &&
+        selectedDetailGroup.date === activeDate
+      ) {
+        setSelectedDetailGroup((prev) =>
+          prev
+            ? {
+                ...prev,
+                totalItems: prev.totalItems + successCount,
+                ...(prev.totalValue !== undefined ? { totalValue: prev.totalValue + addedValue } : {}),
+              }
+            : prev
+        );
+      }
       toast({
         title: "Materials logged successfully",
         description: `Successfully logged ${successCount} material(s) for "${activeProject.name}".`,
@@ -414,21 +489,57 @@ export default function MaterialLogsPage() {
   };
 
   // Delete logged entry
-  const handleDeleteLog = async (id: string, productName: string) => {
+  const handleDeleteLog = async (record: ProjectMaterialLog, productName: string) => {
     if (!confirm(`Are you sure you want to delete the log for ${productName}?`)) return;
 
     try {
-      await apiRequest.delete("project-material-logs", id);
-      queryClient.setQueryData<any>(["material-logs"], (old: any) => {
-        if (!old?.pages) return old;
-        return {
-          ...old,
-          pages: old.pages.map((p: any) => ({
-            ...p,
-            records: (p.records ?? []).filter((item: ProjectMaterialLog) => item.id !== id),
-          })),
-        };
-      });
+      await apiRequest.delete("project-material-logs", record.id);
+      const prod = record.product || allProducts.find((p) => p.id === record.productId);
+      const removedValue = Number(record.quantity || 0) * Number(prod?.price || 0);
+
+      queryClient.setQueryData<any>(
+        ["material-logs-items", selectedDetailGroup?.projectId, selectedDetailGroup?.date, debouncedDetailSearch],
+        (old: any) => {
+          if (!old?.pages) return old;
+          return {
+            ...old,
+            pages: old.pages.map((p: any) => {
+              const prevRecords = p.records ?? [];
+              const nextRecords = prevRecords.filter((item: ProjectMaterialLog) => item.id !== record.id);
+              const removedCount = prevRecords.length - nextRecords.length;
+              return {
+                ...p,
+                records: nextRecords,
+                ...(typeof p.total === "number" ? { total: Math.max(0, p.total - removedCount) } : {}),
+              };
+            }),
+          };
+        }
+      );
+
+      setSelectedDetailGroup((prev) =>
+        prev
+          ? {
+              ...prev,
+              totalItems: Math.max(0, prev.totalItems - 1),
+              ...(prev.totalValue !== undefined ? { totalValue: Math.max(0, prev.totalValue - removedValue) } : {}),
+            }
+          : prev
+      );
+      setSelectedProjectView((prev) =>
+        prev
+          ? {
+              ...prev,
+              totalItems: Math.max(0, prev.totalItems - 1),
+              ...(prev.totalValue !== undefined ? { totalValue: Math.max(0, prev.totalValue - removedValue) } : {}),
+            }
+          : prev
+      );
+
+      queryClient.invalidateQueries({ queryKey: ["material-logs-projects"] });
+      queryClient.invalidateQueries({ queryKey: ["material-logs-dates"] });
+      queryClient.invalidateQueries({ queryKey: ["material-logs-items"] });
+
       toast({
         title: "Log deleted",
         description: `Successfully deleted material log for "${productName}".`,
@@ -441,59 +552,6 @@ export default function MaterialLogsPage() {
       });
     }
   };
-
-  // Filtered logs for ledger view
-  const filteredLogs = useMemo(() => {
-    return logsList.filter((log) => {
-      if (siteSearch.trim()) {
-        const term = siteSearch.toLowerCase().trim();
-        const matchProj = projectsList.find((p) => p.id === log.projectId);
-        const projName = (log.project?.name || matchProj?.name || "").toLowerCase();
-        if (!projName.includes(term)) return false;
-      }
-      if (filterSearch.trim()) {
-        const term = filterSearch.toLowerCase().trim();
-        if (!log.product?.name?.toLowerCase().includes(term)) return false;
-      }
-      if (filterProjectId && log.projectId !== filterProjectId) return false;
-      if (filterDate) {
-        const start = new Date(filterDate);
-        start.setHours(0, 0, 0, 0);
-        const end = new Date(filterDate);
-        end.setHours(23, 59, 59, 999);
-        const logDate = new Date(log.date);
-        if (logDate < start || logDate > end) return false;
-      }
-      return true;
-    });
-  }, [logsList, siteSearch, filterSearch, filterDate, filterProjectId, projectsList]);
-
-  // Group logs by Date + Project
-  const groupedLogs = useMemo(() => {
-    const groups: Record<
-      string,
-      { date: string; projectId: string; projectName: string; records: ProjectMaterialLog[] }
-    > = {};
-
-    filteredLogs.forEach((log) => {
-      const parsedDate = new Date(log.date);
-      if (isNaN(parsedDate.getTime())) return;
-      const dStr = parsedDate.toISOString().split("T")[0];
-      const groupKey = `${dStr}_${log.projectId}`;
-      if (!groups[groupKey]) {
-        const matchProj = projectsList.find((p) => p.id === log.projectId);
-        groups[groupKey] = {
-          date: dStr,
-          projectId: log.projectId,
-          projectName: log.project?.name || matchProj?.name || "Unknown Project",
-          records: [],
-        };
-      }
-      groups[groupKey].records.push(log);
-    });
-
-    return Object.values(groups).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [filteredLogs, projectsList]);
 
   const formatDate = (dateStr: string) => {
     if (!dateStr) return "—";
@@ -510,34 +568,38 @@ export default function MaterialLogsPage() {
     }
   };
 
-  // Detailed group records
-  const activeDetailRecords = useMemo(() => {
-    if (!selectedDetailGroup) return [];
-    return logsList.filter((r) => {
-      if (r.projectId !== selectedDetailGroup.projectId) return false;
-      try {
-        const parsed = new Date(r.date);
-        if (isNaN(parsed.getTime())) return false;
-        const dStr = parsed.toISOString().split("T")[0];
-        return dStr === selectedDetailGroup.date;
-      } catch {
-        return false;
-      }
-    });
-  }, [logsList, selectedDetailGroup]);
+  const handleOpenProjectView = (proj: ProjectLogSummary) => {
+    setSelectedProjectView(proj);
+    setSelectedDetailGroup(null);
+    setDetailProductSearch("");
+    const matchProj = projectsList.find((p) => p.id === proj.projectId);
+    if (matchProj) {
+      setSelectedProject(matchProj);
+      setProjectSelectDisplay(matchProj.name);
+      fetchFullProjectDetails(matchProj.id);
+    }
+  };
 
-  // Filtered detailed group records when searching products
-  const filteredDetailRecords = useMemo(() => {
-    if (!detailProductSearch.trim()) return activeDetailRecords;
-    const term = detailProductSearch.toLowerCase().trim();
-    return activeDetailRecords.filter((r) => {
-      const name = r.product?.name?.toLowerCase() || "";
-      const size = r.product?.size?.toLowerCase() || "";
-      return name.includes(term) || size.includes(term);
-    });
-  }, [activeDetailRecords, detailProductSearch]);
+  const handleOpenDateView = (d: DateLogSummary) => {
+    setSelectedDetailGroup(d);
+    setDetailProductSearch("");
+    const matchProj = projectsList.find((p) => p.id === d.projectId);
+    if (matchProj) {
+      setSelectedProject(matchProj);
+      setProjectSelectDisplay(matchProj.name);
+      fetchFullProjectDetails(matchProj.id);
+    }
+  };
 
-  const handleBackToLedger = () => {
+  const handleBackToProjects = () => {
+    setSelectedProjectView(null);
+    setSelectedDetailGroup(null);
+    setDetailProductSearch("");
+    setIsAddMode(false);
+    setTempSelectedMaterials([]);
+  };
+
+  const handleBackToDates = () => {
     setSelectedDetailGroup(null);
     setDetailProductSearch("");
     setIsAddMode(false);
@@ -972,9 +1034,9 @@ export default function MaterialLogsPage() {
       )}
 
       {/* ─────────────────────────────────────────────────────────────
-          MODE 2: LEDGER VIEW (DEFAULT)
+          MODE 2A: PROJECT SUMMARY LEDGER VIEW (LEVEL 1)
       ───────────────────────────────────────────────────────────── */}
-      {!isAddMode && !selectedDetailGroup && (
+      {!isAddMode && !selectedProjectView && !selectedDetailGroup && (
         <>
           {/* PAGE HEADER */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
@@ -1095,6 +1157,7 @@ export default function MaterialLogsPage() {
                   onClick={() => {
                     setFilterSearch("");
                     setFilterProjectId("");
+                    setFilterProjectDisplay("");
                     setFilterDate("");
                   }}
                   className="text-xs text-muted-foreground hover:text-foreground font-semibold h-9 ml-auto"
@@ -1105,13 +1168,13 @@ export default function MaterialLogsPage() {
             </Card>
           )}
 
-          {/* GROUPED LEDGER LOGS TABLE */}
+          {/* GROUPED BY PROJECT SUMMARY TABLE */}
           <div className="space-y-6">
-            {loadingLogs ? (
+            {loadingProjects ? (
               <div className="flex flex-col items-center justify-center py-20 bg-white/40 dark:bg-zinc-950/40 rounded-2xl border border-slate-200 dark:border-zinc-800">
                 <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" />
                 <p className="text-sm font-semibold text-slate-500 animate-pulse">
-                  Fetching material logs ledger...
+                  Fetching material usage summary...
                 </p>
               </div>
             ) : (
@@ -1119,17 +1182,16 @@ export default function MaterialLogsPage() {
                 <table className="w-full min-w-max text-sm">
                   <thead>
                     <tr className="border-b bg-muted/50 transition-colors">
-                      <th className="h-12 px-4 text-left font-medium text-muted-foreground select-none">Date</th>
-                      <th className="h-12 px-4 text-left font-medium text-muted-foreground select-none">Project Site</th>
-                      <th className="h-12 px-4 text-center font-medium text-muted-foreground select-none">Items Logged</th>
+                      <th className="h-12 px-4 text-left font-medium text-muted-foreground select-none">Project Name</th>
+                      <th className="h-12 px-4 text-center font-medium text-muted-foreground select-none">Total Items Logged</th>
                       {isAdmin && <th className="h-12 px-4 text-right font-medium text-muted-foreground select-none">Total Value</th>}
                       <th className="h-12 px-4 text-center font-medium text-muted-foreground select-none">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {groupedLogs.length === 0 ? (
+                    {projectSummaries.length === 0 ? (
                       <tr>
-                        <td colSpan={isAdmin ? 5 : 4} className="h-28 text-center text-muted-foreground align-middle">
+                        <td colSpan={isAdmin ? 4 : 3} className="h-28 text-center text-muted-foreground align-middle">
                           <div className="flex flex-col items-center justify-center space-y-1.5">
                             {siteSearch ? (
                               <>
@@ -1156,6 +1218,7 @@ export default function MaterialLogsPage() {
                                   onClick={() => {
                                     setFilterSearch("");
                                     setFilterProjectId("");
+                                    setFilterProjectDisplay("");
                                     setFilterDate("");
                                   }}
                                   className="text-xs text-primary font-bold h-7"
@@ -1172,43 +1235,29 @@ export default function MaterialLogsPage() {
                         </td>
                       </tr>
                     ) : (
-                      groupedLogs.map((g) => {
-                        const totalAmount = g.records.reduce((sum, r) => {
-                          const prod = r.product || allProducts.find((p) => p.id === r.productId);
-                          const price = Number(prod?.price || 0);
-                          return sum + (Number(r.quantity || 0) * price);
-                        }, 0);
+                      projectSummaries.map((p) => {
+                        const totalVal = Number(p.totalValue || 0);
                         return (
                           <tr
-                            key={`${g.date}_${g.projectId}`}
+                            key={p.projectId}
                             className="border-b transition-colors hover:bg-muted/30 cursor-pointer"
-                            onClick={() => {
-                              setSelectedDetailGroup(g);
-                              setDetailProductSearch("");
-                              const matchProj = projectsList.find((p) => p.id === g.projectId);
-                              if (matchProj) {
-                                setSelectedProject(matchProj);
-                                setProjectSelectDisplay(matchProj.name);
-                                fetchFullProjectDetails(matchProj.id);
-                              }
-                            }}
+                            onClick={() => handleOpenProjectView(p)}
                           >
-                            <td className="p-4 align-middle font-medium">{formatDate(g.date)}</td>
                             <td className="p-4 align-middle font-bold text-foreground">
-                              {g.projectName}
+                              {p.projectName}
                             </td>
                             <td className="p-4 align-middle text-center">
                               <Badge
                                 variant="secondary"
                                 className="bg-slate-100 dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 font-semibold text-xs px-2.5 py-0.5 rounded-full border border-slate-200/20"
                               >
-                                {g.records.length} Item{g.records.length > 1 ? "s" : ""}
+                                {p.totalItems} {p.totalItems === 1 ? "Item" : "Items"}
                               </Badge>
                             </td>
                             {isAdmin && (
                               <td className="p-4 align-middle text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                                {totalAmount > 0
-                                  ? `₹${totalAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                {totalVal > 0
+                                  ? `₹${totalVal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                                   : "—"}
                               </td>
                             )}
@@ -1216,19 +1265,11 @@ export default function MaterialLogsPage() {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => {
-                                  setSelectedDetailGroup(g);
-                                  setDetailProductSearch("");
-                                  const matchProj = projectsList.find((p) => p.id === g.projectId);
-                                  if (matchProj) {
-                                    setSelectedProject(matchProj);
-                                    setProjectSelectDisplay(matchProj.name);
-                                    fetchFullProjectDetails(matchProj.id);
-                                  }
-                                }}
-                                className="font-bold text-xs text-primary hover:text-primary hover:bg-primary/5 rounded-lg"
+                                onClick={() => handleOpenProjectView(p)}
+                                className="font-bold text-xs text-primary hover:text-primary hover:bg-primary/5 rounded-lg inline-flex items-center gap-1"
                               >
-                                View Sheet
+                                View Dates
+                                <ChevronRight className="h-3.5 w-3.5" />
                               </Button>
                             </td>
                           </tr>
@@ -1238,12 +1279,12 @@ export default function MaterialLogsPage() {
                   </tbody>
                 </table>
                 <LoadMoreFooter
-                  loadedCount={logsList.length}
-                  totalCount={totalLogsCount}
-                  hasNextPage={logsQuery.hasNextPage}
-                  isFetchingNextPage={logsQuery.isFetchingNextPage}
-                  onLoadMore={() => logsQuery.fetchNextPage()}
-                  itemLabel="log entries"
+                  loadedCount={projectSummaries.length}
+                  totalCount={totalProjectsCount}
+                  hasNextPage={projectSummariesQuery.hasNextPage}
+                  isFetchingNextPage={projectSummariesQuery.isFetchingNextPage}
+                  onLoadMore={() => projectSummariesQuery.fetchNextPage()}
+                  itemLabel="projects"
                 />
               </div>
             )}
@@ -1252,7 +1293,142 @@ export default function MaterialLogsPage() {
       )}
 
       {/* ─────────────────────────────────────────────────────────────
-          MODE 3: DETAILED VIEW MODE (VIEW SPECIFIC SHEET)
+          MODE 2B: PROJECT DATES SUMMARY VIEW (LEVEL 2)
+      ───────────────────────────────────────────────────────────── */}
+      {!isAddMode && selectedProjectView && !selectedDetailGroup && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/60 dark:border-zinc-800/60 pb-4">
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleBackToProjects}
+                className="h-9 w-9 p-0 rounded-xl"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </Button>
+              <div>
+                <h1 className={TYPOGRAPHY.pageTitle}>
+                  {selectedProjectView.projectName}
+                </h1>
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                  Date-wise Material Usage Summary
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/50 font-bold px-3 py-1 text-xs rounded-full">
+                {selectedProjectView.totalItems} Total Items
+              </Badge>
+              {isAdmin && Number(selectedProjectView.totalValue || 0) > 0 && (
+                <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 font-bold px-3 py-1 text-xs rounded-full">
+                  Total Value: ₹{Number(selectedProjectView.totalValue).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </Badge>
+              )}
+              <Button
+                size="sm"
+                className="font-bold h-8 ml-1"
+                onClick={() => {
+                  const matchProj = projectsList.find((p) => p.id === selectedProjectView.projectId);
+                  if (matchProj) {
+                    setSelectedProject(matchProj);
+                    setProjectSelectDisplay(matchProj.name);
+                    fetchFullProjectDetails(matchProj.id);
+                  }
+                  setIsAddMode(true);
+                }}
+              >
+                <Plus className="h-3.5 w-3.5 mr-1.5" />
+                Log Material Usage
+              </Button>
+            </div>
+          </div>
+
+          {loadingDates ? (
+            <div className="flex flex-col items-center justify-center py-20 bg-white/40 dark:bg-zinc-950/40 rounded-2xl border border-slate-200 dark:border-zinc-800">
+              <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" />
+              <p className="text-sm font-semibold text-slate-500 animate-pulse">
+                Fetching logged dates...
+              </p>
+            </div>
+          ) : (
+            <div className="w-full overflow-x-auto no-scrollbar bg-card border border-border rounded-xl shadow-sm-soft">
+              <table className="w-full min-w-max text-sm">
+                <thead>
+                  <tr className="border-b bg-muted/50 transition-colors">
+                    <th className="h-12 px-4 text-left font-medium text-muted-foreground select-none">Date</th>
+                    <th className="h-12 px-4 text-center font-medium text-muted-foreground select-none">Items Logged</th>
+                    {isAdmin && <th className="h-12 px-4 text-right font-medium text-muted-foreground select-none">Total Value</th>}
+                    <th className="h-12 px-4 text-center font-medium text-muted-foreground select-none">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dateSummaries.length === 0 ? (
+                    <tr>
+                      <td colSpan={isAdmin ? 4 : 3} className="h-24 text-center text-muted-foreground align-middle">
+                        No material usage logs found for this project.
+                      </td>
+                    </tr>
+                  ) : (
+                    dateSummaries.map((d) => {
+                      const totalVal = Number(d.totalValue || 0);
+                      return (
+                        <tr
+                          key={`${d.date}_${d.projectId}`}
+                          className="border-b transition-colors hover:bg-muted/30 cursor-pointer"
+                          onClick={() => handleOpenDateView(d)}
+                        >
+                          <td className="p-4 align-middle font-semibold text-foreground">
+                            {formatDate(d.date)}
+                          </td>
+                          <td className="p-4 align-middle text-center">
+                            <Badge
+                              variant="secondary"
+                              className="bg-slate-100 dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 font-semibold text-xs px-2.5 py-0.5 rounded-full border border-slate-200/20"
+                            >
+                              {d.totalItems} {d.totalItems === 1 ? "Item" : "Items"}
+                            </Badge>
+                          </td>
+                          {isAdmin && (
+                            <td className="p-4 align-middle text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                              {totalVal > 0
+                                ? `₹${totalVal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                : "—"}
+                            </td>
+                          )}
+                          <td className="p-4 align-middle text-center" onClick={(e) => e.stopPropagation()}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleOpenDateView(d)}
+                              className="font-bold text-xs text-primary hover:text-primary hover:bg-primary/5 rounded-lg inline-flex items-center gap-1"
+                            >
+                              View Sheet
+                              <ChevronRight className="h-3.5 w-3.5" />
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+              <LoadMoreFooter
+                loadedCount={dateSummaries.length}
+                totalCount={totalDatesCount}
+                hasNextPage={dateSummariesQuery.hasNextPage}
+                isFetchingNextPage={dateSummariesQuery.isFetchingNextPage}
+                onLoadMore={() => dateSummariesQuery.fetchNextPage()}
+                itemLabel="dates"
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ─────────────────────────────────────────────────────────────
+          MODE 3: DETAILED VIEW MODE (LEVEL 3 - DATE ITEMS PAGINATED)
       ───────────────────────────────────────────────────────────── */}
       {selectedDetailGroup && !isAddMode && (
         <div className="space-y-6">
@@ -1262,7 +1438,7 @@ export default function MaterialLogsPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={handleBackToLedger}
+                onClick={handleBackToDates}
                 className="h-9 w-9 p-0 rounded-xl"
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -1277,24 +1453,13 @@ export default function MaterialLogsPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5">
-              <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 font-bold px-3 py-1 text-xs rounded-full">
-                {activeDetailRecords.length} Items Logged
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/50 font-bold px-3 py-1 text-xs rounded-full">
+                {totalDetailItemsCount ?? selectedDetailGroup.totalItems} Items Logged
               </Badge>
-              {isAdmin && activeDetailRecords.reduce((sum, r) => {
-                const prod = r.product || allProducts.find((p) => p.id === r.productId);
-                return sum + Number(r.quantity || 0) * Number(prod?.price || 0);
-              }, 0) > 0 && (
+              {isAdmin && Number(selectedDetailGroup.totalValue || 0) > 0 && (
                 <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 font-bold px-3 py-1 text-xs rounded-full">
-                  Total Value: ₹{activeDetailRecords
-                    .reduce(
-                      (sum, r) => {
-                        const prod = r.product || allProducts.find((p) => p.id === r.productId);
-                        return sum + Number(r.quantity || 0) * Number(prod?.price || 0);
-                      },
-                      0
-                    )
-                    .toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  Total Value: ₹{Number(selectedDetailGroup.totalValue).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </Badge>
               )}
               <Button
@@ -1326,55 +1491,60 @@ export default function MaterialLogsPage() {
               <CardHeader className="p-4 sm:p-5 border-b border-slate-100 dark:border-zinc-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <CardTitle className="text-sm font-bold flex items-center gap-2 text-slate-800 dark:text-slate-200">
                   <ClipboardList className="h-4 w-4 text-emerald-500" />
-                  Logged Materials ({filteredDetailRecords.length}
-                  {filteredDetailRecords.length !== activeDetailRecords.length ? ` / ${activeDetailRecords.length}` : ""})
+                  Logged Materials ({detailItems.length}
+                  {totalDetailItemsCount !== undefined ? ` / ${totalDetailItemsCount}` : ""})
                 </CardTitle>
 
                 {/* Product Search Field */}
-                {activeDetailRecords.length > 0 && (
-                  <div className="relative w-full sm:w-72">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                    <Input
-                      placeholder="Search products in this sheet..."
-                      value={detailProductSearch}
-                      onChange={(e) => setDetailProductSearch(e.target.value)}
-                      className="pl-8 pr-7 h-9 text-xs bg-slate-50 dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 rounded-lg font-medium"
-                    />
-                    {detailProductSearch && (
-                      <button
-                        type="button"
-                        onClick={() => setDetailProductSearch("")}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded transition-colors"
-                        title="Clear product search"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    )}
-                  </div>
-                )}
+                <div className="relative w-full sm:w-72">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                  <Input
+                    placeholder="Search products in this sheet..."
+                    value={detailProductSearch}
+                    onChange={(e) => setDetailProductSearch(e.target.value)}
+                    className="pl-8 pr-7 h-9 text-xs bg-slate-50 dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 rounded-lg font-medium"
+                  />
+                  {detailProductSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setDetailProductSearch("")}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded transition-colors"
+                      title="Clear product search"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
               </CardHeader>
               <CardContent className="p-0">
-                {activeDetailRecords.length === 0 ? (
+                {loadingDetailItems ? (
                   <div className="p-16 text-center text-muted-foreground flex flex-col items-center justify-center space-y-3">
-                    <Package className="h-10 w-10 opacity-30 animate-pulse" />
-                    <p className="text-sm font-semibold">No materials logged for this site yet.</p>
-                    <p className="text-xs opacity-70">Click "Log More Materials" above to add paint products.</p>
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <p className="text-sm font-semibold">Loading material items...</p>
                   </div>
-                ) : filteredDetailRecords.length === 0 ? (
-                  <div className="p-12 text-center text-muted-foreground flex flex-col items-center justify-center space-y-2">
-                    <Search className="h-8 w-8 opacity-30" />
-                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                      No products found matching "{detailProductSearch}"
-                    </p>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setDetailProductSearch("")}
-                      className="text-xs text-primary font-bold h-7"
-                    >
-                      Clear Product Search
-                    </Button>
-                  </div>
+                ) : detailItems.length === 0 ? (
+                  detailProductSearch ? (
+                    <div className="p-12 text-center text-muted-foreground flex flex-col items-center justify-center space-y-2">
+                      <Search className="h-8 w-8 opacity-30" />
+                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                        No products found matching "{detailProductSearch}"
+                      </p>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDetailProductSearch("")}
+                        className="text-xs text-primary font-bold h-7"
+                      >
+                        Clear Product Search
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="p-16 text-center text-muted-foreground flex flex-col items-center justify-center space-y-3">
+                      <Package className="h-10 w-10 opacity-30 animate-pulse" />
+                      <p className="text-sm font-semibold">No materials logged for this site yet.</p>
+                      <p className="text-xs opacity-70">Click "Log More Materials" above to add paint products.</p>
+                    </div>
+                  )
                 ) : (
                   <div className="w-full overflow-x-auto no-scrollbar">
                     <table className="w-full min-w-max text-sm">
@@ -1402,7 +1572,7 @@ export default function MaterialLogsPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredDetailRecords.map((r) => {
+                        {detailItems.map((r) => {
                           const prod = r.product || allProducts.find((p) => p.id === r.productId);
                           const unitPrice = Number(prod?.price || 0);
                           const totalPrice = Number(r.quantity || 0) * unitPrice;
@@ -1433,7 +1603,7 @@ export default function MaterialLogsPage() {
                               )}
                               <td className="p-4 align-middle text-center">
                                 <button
-                                  onClick={() => handleDeleteLog(r.id, r.product?.name || "Product")}
+                                  onClick={() => handleDeleteLog(r, prod?.name || "Product")}
                                   className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-all"
                                   title="Delete Log"
                                 >
@@ -1445,6 +1615,14 @@ export default function MaterialLogsPage() {
                         })}
                       </tbody>
                     </table>
+                    <LoadMoreFooter
+                      loadedCount={detailItems.length}
+                      totalCount={totalDetailItemsCount}
+                      hasNextPage={detailItemsQuery.hasNextPage}
+                      isFetchingNextPage={detailItemsQuery.isFetchingNextPage}
+                      onLoadMore={() => detailItemsQuery.fetchNextPage()}
+                      itemLabel="items"
+                    />
                   </div>
                 )}
               </CardContent>

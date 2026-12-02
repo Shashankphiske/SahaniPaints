@@ -179,6 +179,68 @@ export const apiRequest = {
     };
   },
 
+  fetchOffsetPaginated: async <T>(
+    resource: string,
+    offset: number = 0,
+    params?: Record<string, any>
+  ): Promise<{ records: T[]; nextOffset: number | null; total?: number }> => {
+    const query: Record<string, string> = { offset: String(offset) };
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") {
+          query[k] = String(v);
+        }
+      });
+    }
+
+    const queryString = new URLSearchParams(query).toString();
+    const endpoint = queryString ? `/${resource}?${queryString}` : `/${resource}`;
+
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+
+    const token = getCookie("accessToken");
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+
+    const res = await fetch(`${BASE_URL}${endpoint}`, {
+      headers,
+      credentials: "include",
+    });
+
+    const rawData = await res.json();
+    if (!res.ok) {
+      if (res.status === 404) {
+        return {
+          records: [],
+          nextOffset: null,
+        };
+      }
+      if (res.status === 401 || res.status === 403) {
+        localStorage.removeItem("auth_state");
+        document.cookie = "accessToken=; Max-Age=0; path=/;";
+        document.cookie = "refreshToken=; Max-Age=0; path=/;";
+        if (!window.location.pathname.startsWith("/login")) {
+          window.location.href = "/login";
+        }
+      }
+      throw new ApiError(
+        getFriendlyErrorMessage(rawData?.message || rawData?.error || `Request failed with status ${res.status}`),
+        res.status
+      );
+    }
+
+    const records = rawData.data?.records ?? [];
+    const nextOffset = rawData.data?.nextOffset ?? null;
+    const total = typeof rawData.data?.total === "number" ? rawData.data.total : undefined;
+
+    return {
+      records,
+      nextOffset,
+      ...(total !== undefined ? { total } : {}),
+    };
+  },
+
   fetchAll: <T>(resource: string, params?: Record<string, any>) => {
     const queryString = params
       ? new URLSearchParams(params).toString()
