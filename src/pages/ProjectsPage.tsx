@@ -3312,11 +3312,50 @@ function MaterialUsedTab({ projectId, projectProducts, materialLogs, setFullProj
     return consolidatedMaterials.find((cm) => cm.productId === selectedPP.productId) || selectedPP;
   }, [selectedPP, consolidatedMaterials]);
 
-  // Compute matched logs for selected product
+  // Compute matched logs for selected product, combined per calendar date for frontend display (keep separate in backend)
   const matchedLogs = useMemo(() => {
     if (!activePP) return [];
     return materialLogs.filter((log: any) => log.productId === activePP.productId);
   }, [activePP, materialLogs]);
+
+  const groupedMatchedLogs = useMemo(() => {
+    if (!matchedLogs.length) return [];
+    const fallbackUnitPrice = Number(activePP?.product?.price ?? activePP?.rate ?? activePP?.price ?? 0);
+    const map = new Map<string, {
+      dateKey: string;
+      date: any;
+      totalQuantity: number;
+      totalCost: number;
+      records: any[];
+    }>();
+
+    matchedLogs.forEach((log: any) => {
+      const parsed = log.date ? new Date(log.date) : null;
+      const dateKey = parsed && !isNaN(parsed.getTime()) ? parsed.toISOString().split("T")[0] : String(log.id);
+      const qty = Number(log.quantity || 0);
+      const entryUnitPrice = Number(log.price ?? log.rate ?? fallbackUnitPrice ?? 0);
+      const cost = qty * entryUnitPrice;
+
+      if (!map.has(dateKey)) {
+        map.set(dateKey, {
+          dateKey,
+          date: log.date,
+          totalQuantity: qty,
+          totalCost: cost,
+          records: [log],
+        });
+      } else {
+        const existing = map.get(dateKey)!;
+        existing.totalQuantity += qty;
+        existing.totalCost += cost;
+        existing.records.push(log);
+      }
+    });
+
+    return Array.from(map.values()).sort(
+      (a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime()
+    );
+  }, [matchedLogs, activePP]);
 
   // Total cost across all logged materials for this project
   const totalProjectMaterialCost = useMemo(() => {
@@ -3422,16 +3461,25 @@ function MaterialUsedTab({ projectId, projectProducts, materialLogs, setFullProj
     }
   };
 
-  const handleDeleteLog = async (logId: string) => {
-    if (!window.confirm("Are you sure you want to delete this material log entry?")) return;
+  const handleDeleteLogGroup = async (logIds: string[]) => {
+    if (logIds.length === 0) return;
+    const msg =
+      logIds.length > 1
+        ? `Are you sure you want to delete all ${logIds.length} material log entries for this date?`
+        : "Are you sure you want to delete this material log entry?";
+    if (!window.confirm(msg)) return;
     try {
-      await apiRequest.delete("project-material-logs", logId);
-      toast({ title: "Log Removed", description: "Material log entry deleted." });
+      await Promise.all(logIds.map((id) => apiRequest.delete("project-material-logs", id)));
+      toast({
+        title: logIds.length > 1 ? "Logs Removed" : "Log Removed",
+        description: logIds.length > 1 ? `${logIds.length} material log entries deleted.` : "Material log entry deleted.",
+      });
 
+      const deletedSet = new Set(logIds);
       if (setFullProject) {
         setFullProject((prev: any) => {
           if (!prev) return prev;
-          const updatedLogs = (prev.materialLogs || []).filter((l: any) => l.id !== logId);
+          const updatedLogs = (prev.materialLogs || []).filter((l: any) => !deletedSet.has(l.id));
           return { ...prev, materialLogs: updatedLogs };
         });
       }
@@ -4173,19 +4221,25 @@ function MaterialUsedTab({ projectId, projectProducts, materialLogs, setFullProj
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {matchedLogs.map((log: any) => {
-                            const entryLitres = Number(log.quantity || 0) * selectedMetrics.packSizeL;
+                          {groupedMatchedLogs.map((group) => {
+                            const entryLitres = group.totalQuantity * selectedMetrics.packSizeL;
                             const entryCoverage = entryLitres * selectedMetrics.coveragePerL;
-                            const entryUnitPrice = Number(log.price ?? log.rate ?? selectedMetrics.unitPrice ?? 0);
-                            const entryCost = Number(log.quantity || 0) * entryUnitPrice;
+                            const entryCost = group.totalCost;
 
                             return (
-                              <TableRow key={log.id}>
+                              <TableRow key={group.dateKey}>
                                 <TableCell className="font-mono text-xs font-semibold">
-                                  {formatDate(log.date)}
+                                  <div className="flex items-center gap-1.5">
+                                    <span>{formatDate(group.date)}</span>
+                                    {group.records.length > 1 && (
+                                      <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 font-bold">
+                                        {group.records.length} logs
+                                      </Badge>
+                                    )}
+                                  </div>
                                 </TableCell>
                                 <TableCell className="font-bold text-xs text-slate-900 dark:text-slate-100">
-                                  {log.quantity} Pack{Number(log.quantity) > 1 ? "s" : ""}
+                                  {group.totalQuantity} Pack{group.totalQuantity !== 1 ? "s" : ""}
                                 </TableCell>
                                 <TableCell className="font-semibold text-xs text-slate-900 dark:text-slate-100">
                                   {fmt(entryLitres)} L
@@ -4202,9 +4256,9 @@ function MaterialUsedTab({ projectId, projectProducts, materialLogs, setFullProj
                                   <Button
                                     size="icon"
                                     variant="ghost"
-                                    onClick={() => handleDeleteLog(log.id)}
+                                    onClick={() => handleDeleteLogGroup(group.records.map((r: any) => r.id))}
                                     className="h-7 w-7 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/20"
-                                    title="Delete material log"
+                                    title={group.records.length > 1 ? `Delete all ${group.records.length} logs for this date` : "Delete material log"}
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
                                   </Button>

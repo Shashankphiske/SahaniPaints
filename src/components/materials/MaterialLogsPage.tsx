@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { Fragment, useState, useEffect, useMemo, useRef } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useMasterData } from "@/hooks/use-master-data";
 import { TYPOGRAPHY } from "@/config/typography";
@@ -326,6 +326,51 @@ export default function MaterialLogsPage() {
   const totalDetailItemsCount = detailItemsQuery.data?.pages?.[0]?.total;
   const loadingDetailItems = detailItemsQuery.isLoading;
 
+  const [expandedMaterialIds, setExpandedMaterialIds] = useState<Record<string, boolean>>({});
+
+  // Combine multiple logs of the same product on the same date for frontend display (keep separate in backend)
+  const groupedDetailItems = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        productId: string;
+        product: Product | ProjectMaterialLog["product"];
+        unitPrice: number;
+        totalQuantity: number;
+        totalPrice: number;
+        records: ProjectMaterialLog[];
+      }
+    >();
+
+    detailItems.forEach((r) => {
+      const prod = r.product || allProducts.find((p) => p.id === r.productId);
+      const key = r.productId || r.id;
+      const unitPrice = Number(prod?.price || 0);
+      const qty = Number(r.quantity || 0);
+      const lineTotal = qty * unitPrice;
+
+      if (!map.has(key)) {
+        map.set(key, {
+          productId: key,
+          product: prod,
+          unitPrice,
+          totalQuantity: qty,
+          totalPrice: lineTotal,
+          records: [r],
+        });
+      } else {
+        const existing = map.get(key)!;
+        existing.totalQuantity += qty;
+        existing.totalPrice += lineTotal;
+        existing.records.push(r);
+        if (!existing.product && prod) existing.product = prod;
+        if (existing.unitPrice === 0 && unitPrice > 0) existing.unitPrice = unitPrice;
+      }
+    });
+
+    return Array.from(map.values());
+  }, [detailItems, allProducts]);
+
   // Add a product to the staging queue (or increment if already queued)
   const handleQueueProduct = (product: Product & { allocatedArea?: number; unit?: string }) => {
     if (!selectedProject) {
@@ -488,14 +533,22 @@ export default function MaterialLogsPage() {
     setSubmittingLogs(false);
   };
 
-  // Delete logged entry
-  const handleDeleteLog = async (record: ProjectMaterialLog, productName: string) => {
-    if (!confirm(`Are you sure you want to delete the log for ${productName}?`)) return;
+  // Delete one or more logged entries (used for single entries or combined same-date product rows)
+  const handleDeleteLogs = async (records: ProjectMaterialLog[], productName: string) => {
+    if (records.length === 0) return;
+    const msg =
+      records.length > 1
+        ? `Are you sure you want to delete all ${records.length} log entries for ${productName} on this date?`
+        : `Are you sure you want to delete the log for ${productName}?`;
+    if (!confirm(msg)) return;
 
     try {
-      await apiRequest.delete("project-material-logs", record.id);
-      const prod = record.product || allProducts.find((p) => p.id === record.productId);
-      const removedValue = Number(record.quantity || 0) * Number(prod?.price || 0);
+      await Promise.all(records.map((rec) => apiRequest.delete("project-material-logs", rec.id)));
+      const deletedIds = new Set(records.map((rec) => rec.id));
+      const removedValue = records.reduce((sum, rec) => {
+        const prod = rec.product || allProducts.find((p) => p.id === rec.productId);
+        return sum + Number(rec.quantity || 0) * Number(prod?.price || 0);
+      }, 0);
 
       queryClient.setQueryData<any>(
         ["material-logs-items", selectedDetailGroup?.projectId, selectedDetailGroup?.date, debouncedDetailSearch],
@@ -505,7 +558,7 @@ export default function MaterialLogsPage() {
             ...old,
             pages: old.pages.map((p: any) => {
               const prevRecords = p.records ?? [];
-              const nextRecords = prevRecords.filter((item: ProjectMaterialLog) => item.id !== record.id);
+              const nextRecords = prevRecords.filter((item: ProjectMaterialLog) => !deletedIds.has(item.id));
               const removedCount = prevRecords.length - nextRecords.length;
               return {
                 ...p,
@@ -521,7 +574,7 @@ export default function MaterialLogsPage() {
         prev
           ? {
               ...prev,
-              totalItems: Math.max(0, prev.totalItems - 1),
+              totalItems: Math.max(0, prev.totalItems - records.length),
               ...(prev.totalValue !== undefined ? { totalValue: Math.max(0, prev.totalValue - removedValue) } : {}),
             }
           : prev
@@ -530,7 +583,7 @@ export default function MaterialLogsPage() {
         prev
           ? {
               ...prev,
-              totalItems: Math.max(0, prev.totalItems - 1),
+              totalItems: Math.max(0, prev.totalItems - records.length),
               ...(prev.totalValue !== undefined ? { totalValue: Math.max(0, prev.totalValue - removedValue) } : {}),
             }
           : prev
@@ -541,8 +594,11 @@ export default function MaterialLogsPage() {
       queryClient.invalidateQueries({ queryKey: ["material-logs-items"] });
 
       toast({
-        title: "Log deleted",
-        description: `Successfully deleted material log for "${productName}".`,
+        title: records.length > 1 ? "Logs deleted" : "Log deleted",
+        description:
+          records.length > 1
+            ? `Successfully deleted ${records.length} material logs for "${productName}".`
+            : `Successfully deleted material log for "${productName}".`,
       });
     } catch (err: any) {
       toast({
@@ -1491,8 +1547,9 @@ export default function MaterialLogsPage() {
               <CardHeader className="p-4 sm:p-5 border-b border-slate-100 dark:border-zinc-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <CardTitle className="text-sm font-bold flex items-center gap-2 text-slate-800 dark:text-slate-200">
                   <ClipboardList className="h-4 w-4 text-emerald-500" />
-                  Logged Materials ({detailItems.length}
-                  {totalDetailItemsCount !== undefined ? ` / ${totalDetailItemsCount}` : ""})
+                  Logged Materials ({groupedDetailItems.length}
+                  {groupedDetailItems.length !== detailItems.length ? ` • ${detailItems.length} entries` : ""}
+                  {totalDetailItemsCount !== undefined && totalDetailItemsCount !== detailItems.length ? ` / ${totalDetailItemsCount}` : ""})
                 </CardTitle>
 
                 {/* Product Search Field */}
@@ -1572,45 +1629,115 @@ export default function MaterialLogsPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {detailItems.map((r) => {
-                          const prod = r.product || allProducts.find((p) => p.id === r.productId);
-                          const unitPrice = Number(prod?.price || 0);
-                          const totalPrice = Number(r.quantity || 0) * unitPrice;
+                        {groupedDetailItems.map((group) => {
+                          const prod = group.product;
+                          const unitPrice = group.unitPrice;
+                          const totalPrice = group.totalPrice;
+                          const hasMultiple = group.records.length > 1;
+                          const isExpanded = Boolean(expandedMaterialIds[group.productId]);
+                          const colCount = 3 + (isAdmin ? 2 : 0);
+
                           return (
-                            <tr key={r.id} className="border-b transition-colors hover:bg-muted/30">
-                              <td className="p-4 align-middle font-bold text-slate-800 dark:text-slate-200">
-                                <span>{prod?.name || "Product"}</span>
-                                {prod?.size && (
-                                  <span className="ml-2 text-xs font-semibold text-muted-foreground font-mono">
-                                    ({prod.size})
-                                  </span>
+                            <Fragment key={group.productId}>
+                              <tr className="border-b transition-colors hover:bg-muted/30">
+                                <td className="p-4 align-middle font-bold text-slate-800 dark:text-slate-200">
+                                  <div className="flex items-center flex-wrap gap-2">
+                                    <span>{prod?.name || "Product"}</span>
+                                    {prod?.size && (
+                                      <span className="text-xs font-semibold text-muted-foreground font-mono">
+                                        ({prod.size})
+                                      </span>
+                                    )}
+                                    {hasMultiple && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setExpandedMaterialIds((prev) => ({
+                                            ...prev,
+                                            [group.productId]: !prev[group.productId],
+                                          }))
+                                        }
+                                        className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+                                        title="Click to inspect individual log entries"
+                                      >
+                                        <span>{group.records.length} logs</span>
+                                        <ChevronDown className={`h-3 w-3 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                                {isAdmin && (
+                                  <td className="p-4 align-middle text-right font-mono text-slate-700 dark:text-slate-300">
+                                    {unitPrice > 0 ? `₹${unitPrice.toLocaleString("en-IN")}` : "—"}
+                                  </td>
                                 )}
-                              </td>
-                              {isAdmin && (
-                                <td className="p-4 align-middle text-right font-mono text-slate-700 dark:text-slate-300">
-                                  {unitPrice > 0 ? `₹${unitPrice.toLocaleString("en-IN")}` : "—"}
+                                <td className="p-4 align-middle text-center font-semibold">
+                                  {Number(group.totalQuantity)} Pack{Number(group.totalQuantity) !== 1 ? "s" : ""}
                                 </td>
-                              )}
-                              <td className="p-4 align-middle text-center font-semibold">
-                                {Number(r.quantity)} Pack{Number(r.quantity) > 1 ? "s" : ""}
-                              </td>
-                              {isAdmin && (
-                                <td className="p-4 align-middle text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                                  {totalPrice > 0
-                                    ? `₹${totalPrice.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                                    : "—"}
+                                {isAdmin && (
+                                  <td className="p-4 align-middle text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                                    {totalPrice > 0
+                                      ? `₹${totalPrice.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                      : "—"}
+                                  </td>
+                                )}
+                                <td className="p-4 align-middle text-center">
+                                  <button
+                                    onClick={() => handleDeleteLogs(group.records, prod?.name || "Product")}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-all"
+                                    title={hasMultiple ? `Delete all ${group.records.length} logs` : "Delete Log"}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
                                 </td>
+                              </tr>
+                              {hasMultiple && isExpanded && (
+                                <tr key={`${group.productId}-details`} className="border-b bg-muted/20">
+                                  <td colSpan={colCount} className="px-6 py-2.5">
+                                    <div className="space-y-1.5">
+                                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                        Individual Log Entries ({group.records.length})
+                                      </p>
+                                      <div className="divide-y divide-border/60 rounded-lg border border-border/60 bg-background">
+                                        {group.records.map((entry, idx) => {
+                                          const entryQty = Number(entry.quantity || 0);
+                                          const entryTotal = entryQty * unitPrice;
+                                          return (
+                                            <div key={entry.id} className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs">
+                                              <span className="text-muted-foreground font-mono">
+                                                Entry #{idx + 1}
+                                                {entry.createdAt
+                                                  ? ` • ${new Date(entry.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`
+                                                  : ""}
+                                              </span>
+                                              <div className="flex items-center gap-4">
+                                                <span className="font-semibold">
+                                                  {entryQty} Pack{entryQty !== 1 ? "s" : ""}
+                                                </span>
+                                                {isAdmin && (
+                                                  <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                                                    {entryTotal > 0
+                                                      ? `₹${entryTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                                      : "—"}
+                                                  </span>
+                                                )}
+                                                <button
+                                                  onClick={() => handleDeleteLogs([entry], prod?.name || "Product")}
+                                                  className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-all"
+                                                  title="Delete this entry"
+                                                >
+                                                  <Trash2 className="h-3.5 w-3.5" />
+                                                </button>
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  </td>
+                                </tr>
                               )}
-                              <td className="p-4 align-middle text-center">
-                                <button
-                                  onClick={() => handleDeleteLog(r, prod?.name || "Product")}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-all"
-                                  title="Delete Log"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </button>
-                              </td>
-                            </tr>
+                            </Fragment>
                           );
                         })}
                       </tbody>
