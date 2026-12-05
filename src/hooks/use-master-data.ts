@@ -532,6 +532,12 @@ export function useMasterData<T extends { id: string | number }>(
 
     // ── Broadcast to other tabs/users once the server confirms ──
     onSuccess: (_, deletedId) => {
+      if (resource === "projects") {
+        queryClient.invalidateQueries({ queryKey: ["project-payments"] });
+        queryClient.invalidateQueries({ queryKey: ["project-payments_infinite"] });
+        queryClient.invalidateQueries({ queryKey: ["contractor-payments_infinite"] });
+        queryClient.invalidateQueries({ queryKey: ["labour-payments_infinite"] });
+      }
       if (resource === "authorizations") {
         broadcast(resource, { action: "DELETE", resource, data: { id: deletedId } });
         return;

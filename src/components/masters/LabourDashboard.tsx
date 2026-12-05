@@ -475,7 +475,7 @@ export default function LabourDashboard({
                       {paymentsList.map((p) => (
                         <tr key={p.id} className="hover:bg-slate-50/50 dark:hover:bg-zinc-900/30">
                           <td className="p-4 font-semibold text-slate-800 dark:text-slate-200">{formatDate(p.paymentDate)}</td>
-                          <td className="p-4 text-slate-600 dark:text-slate-400">{p.project?.name || "Global / General"}</td>
+                          <td className="p-4 text-slate-600 dark:text-slate-400">{p.project?.name || p.projectName || "Global / General"}</td>
                           <td className="p-4 text-slate-600 dark:text-slate-400 max-w-xs truncate" title={p.remarks || ""}>
                             {p.remarks || "—"}
                           </td>
@@ -491,7 +491,7 @@ export default function LabourDashboard({
                                 setPaymentAmount(p.amount.toString());
                                 setPaymentRemarks(p.remarks || "");
                                 setPaymentProject(p.projectId || "");
-                                setPaymentProjectDisplay(projectsList.find((pr) => pr.id === p.projectId)?.name || "");
+                                setPaymentProjectDisplay(projectsList.find((pr) => pr.id === p.projectId)?.name || p.project?.name || p.projectName || "");
                                 setPaymentType(p.type);
                                 setPaymentDate(p.paymentDate.split("T")[0]);
                                 setIsPaymentModalOpen(true);

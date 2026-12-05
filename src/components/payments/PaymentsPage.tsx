@@ -91,9 +91,18 @@ export default function PaymentsPage() {
       )
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "project_payments" },
         (payload) => {
+          const updated: Partial<ProjectPayment> = {
+            ...(payload.new as any),
+            projectId: payload.new.project_id ?? null,
+            projectName: payload.new.project_name ?? null,
+            customerId: payload.new.customer_id ?? null,
+            customerName: payload.new.customer_name ?? null,
+            ...(payload.new.project_id === null ? { project: null } : {}),
+          };
           queryClient.setQueryData<InfiniteCacheData<ProjectPayment>>(["project-payments"], (old) =>
-            updateInfinite(old, payload.new.id, payload.new as Partial<ProjectPayment>)
+            updateInfinite(old, payload.new.id, updated)
           );
+          queryClient.invalidateQueries({ queryKey: ["project-payments_infinite"] });
         }
       )
       .subscribe();
@@ -136,9 +145,9 @@ export default function PaymentsPage() {
 
   const openEditModal = (payment: ProjectPayment) => {
     setEditingItem(payment);
-    setProjectId(payment.projectId);
-    const matchedProject = projectsList.find((p) => p.id === payment.projectId);
-    setProjectDisplay(matchedProject ? matchedProject.name : payment.project?.name || "");
+    setProjectId(payment.projectId || "");
+    const matchedProject = payment.projectId ? projectsList.find((p) => p.id === payment.projectId) : undefined;
+    setProjectDisplay(matchedProject ? matchedProject.name : payment.project?.name || payment.projectName || "");
     setAmount(String(payment.amount));
     setPaymentMode(payment.paymentMode || "CASH");
     setPaymentDate(payment.paymentDate ? new Date(payment.paymentDate).toISOString().split("T")[0] : new Date().toISOString().split("T")[0]);
@@ -149,7 +158,7 @@ export default function PaymentsPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!projectId) {
+    if (!projectId && (!editingItem || editingItem.projectId)) {
       toast({ title: "Project Required", description: "Please select a project site.", variant: "destructive" });
       return;
     }
@@ -163,7 +172,7 @@ export default function PaymentsPage() {
     setSubmitting(true);
     try {
       const payload = {
-        projectId,
+        projectId: projectId || null,
         amount: numericAmount,
         type: "INCOMING" as const,
         paymentMode,
@@ -177,9 +186,9 @@ export default function PaymentsPage() {
         queryClient.setQueryData<InfiniteCacheData<ProjectPayment>>(["project-payments"], (old) =>
           updateInfinite(old, editingItem.id, updated)
         );
-        // Adjust project paid amount by the difference
+        // Adjust project paid amount by the difference when linked to an active project
         const diff = numericAmount - Number(editingItem.amount || 0);
-        if (diff !== 0) {
+        if (diff !== 0 && projectId) {
           queryClient.setQueriesData<any>({ queryKey: ["projects_infinite"] }, (old: any) => {
             if (!old) return old;
             return {
@@ -206,21 +215,24 @@ export default function PaymentsPage() {
           prependInfinite(old, completeRecord)
         );
         // Add to project paid amount in cache
-        queryClient.setQueriesData<any>({ queryKey: ["projects_infinite"] }, (old: any) => {
-          if (!old) return old;
-          return {
-            ...old,
-            pages: old.pages.map((page: any) => ({
-              ...page,
-              records: (page.records ?? []).map((p: any) =>
-                p.id === projectId ? { ...p, paid: (Number(p.paid) || 0) + numericAmount } : p
-              ),
-            })),
-          };
-        });
+        if (projectId) {
+          queryClient.setQueriesData<any>({ queryKey: ["projects_infinite"] }, (old: any) => {
+            if (!old) return old;
+            return {
+              ...old,
+              pages: old.pages.map((page: any) => ({
+                ...page,
+                records: (page.records ?? []).map((p: any) =>
+                  p.id === projectId ? { ...p, paid: (Number(p.paid) || 0) + numericAmount } : p
+                ),
+              })),
+            };
+          });
+        }
         toast({ title: "Payment Recorded", description: `Recorded incoming payment of ₹${fmt(numericAmount)}.` });
       }
 
+      queryClient.invalidateQueries({ queryKey: ["project-payments_infinite"] });
       setIsModalOpen(false);
     } catch (err: any) {
       toast({ title: "Save Failed", description: err.message || "Could not save payment.", variant: "destructive" });
@@ -230,7 +242,7 @@ export default function PaymentsPage() {
   };
 
 
-  const handleDelete = async (id: string, deletedAmount: number, deletedProjectId: string) => {
+  const handleDelete = async (id: string, deletedAmount: number, deletedProjectId: string | null) => {
     if (!window.confirm("Are you sure you want to delete this payment record?")) return;
 
     try {
@@ -239,19 +251,22 @@ export default function PaymentsPage() {
       queryClient.setQueryData<InfiniteCacheData<ProjectPayment>>(["project-payments"], (old) =>
         removeInfinite(old, id)
       );
-      // Subtract from project paid amount in cache
-      queryClient.setQueriesData<any>({ queryKey: ["projects_infinite"] }, (old: any) => {
-        if (!old) return old;
-        return {
-          ...old,
-          pages: old.pages.map((page: any) => ({
-            ...page,
-            records: (page.records ?? []).map((p: any) =>
-              p.id === deletedProjectId ? { ...p, paid: Math.max(0, (Number(p.paid) || 0) - deletedAmount) } : p
-            ),
-          })),
-        };
-      });
+      queryClient.invalidateQueries({ queryKey: ["project-payments_infinite"] });
+      // Subtract from project paid amount in cache if still linked
+      if (deletedProjectId) {
+        queryClient.setQueriesData<any>({ queryKey: ["projects_infinite"] }, (old: any) => {
+          if (!old) return old;
+          return {
+            ...old,
+            pages: old.pages.map((page: any) => ({
+              ...page,
+              records: (page.records ?? []).map((p: any) =>
+                p.id === deletedProjectId ? { ...p, paid: Math.max(0, (Number(p.paid) || 0) - deletedAmount) } : p
+              ),
+            })),
+          };
+        });
+      }
       toast({ title: "Payment Deleted", description: "Project payment record deleted successfully." });
     } catch (err: any) {
       toast({ title: "Delete Failed", description: err.message || "Could not delete payment.", variant: "destructive" });
@@ -267,7 +282,7 @@ export default function PaymentsPage() {
       if (filterMode && (p.paymentMode || "CASH") !== filterMode) return false;
       if (filterSearch.trim()) {
         const term = filterSearch.toLowerCase().trim();
-        const projName = p.project?.name?.toLowerCase() || "";
+        const projName = (p.project?.name || p.projectName || "").toLowerCase();
         const rem = p.remarks?.toLowerCase() || "";
         if (!projName.includes(term) && !rem.includes(term)) return false;
       }
@@ -483,7 +498,7 @@ export default function PaymentsPage() {
                       {p.paymentDate ? new Date(p.paymentDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—"}
                     </TableCell>
                     <TableCell className="font-semibold text-foreground">
-                      {p.project?.name || "—"}
+                      <span>{p.project?.name || p.projectName || "—"}</span>
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="text-[10px] uppercase font-bold px-2 py-0.5 bg-emerald-500/10 text-emerald-700 border-emerald-500/20">

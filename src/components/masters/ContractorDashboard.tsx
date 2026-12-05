@@ -374,7 +374,7 @@ export default function ContractorDashboard({
                         <div key={p.id} className="flex justify-between items-center py-2.5 first:pt-0">
                           <div>
                             <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-                              {p.project?.name || "General Payout"}
+                              {p.project?.name || p.projectName || "General Payout"}
                             </p>
                             <p className="text-[10px] text-slate-400 font-semibold">
                               {formatDate(p.paymentDate)} {p.remarks ? `| ${p.remarks}` : ""}
@@ -455,7 +455,7 @@ export default function ContractorDashboard({
                     {paymentsList.map((p) => (
                       <TableRow key={p.id}>
                         <TableCell className="font-semibold text-slate-900 dark:text-slate-100">
-                          {p.project?.name || "General"}
+                          {p.project?.name || p.projectName || "General"}
                         </TableCell>
                         <TableCell className="font-medium text-muted-foreground text-xs">
                           {formatDate(p.paymentDate)}
@@ -474,7 +474,7 @@ export default function ContractorDashboard({
                               setPaymentAmount(p.amount.toString());
                               setPaymentRemarks(p.remarks || "");
                               setPaymentProject(p.projectId || "");
-                              setPaymentProjectDisplay(projectsList.find((pr) => pr.id === p.projectId)?.name || "");
+                              setPaymentProjectDisplay(projectsList.find((pr) => pr.id === p.projectId)?.name || p.project?.name || p.projectName || "");
                               setPaymentType(p.type);
                               setPaymentDate(p.paymentDate.split("T")[0]);
                               setIsPaymentModalOpen(true);

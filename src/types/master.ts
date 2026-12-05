@@ -253,6 +253,7 @@ export interface LabourPayment {
   id: string;
   labourId: string;
   projectId?: string | null;
+  projectName?: string | null;
   amount: number;
   type: "INCOMING" | "OUTGOING";
   paymentMode?: string | null;
@@ -264,7 +265,7 @@ export interface LabourPayment {
   };
   project?: {
     name: string;
-  };
+  } | null;
 }
 
 export interface LabourPaymentData {
@@ -295,7 +296,10 @@ export interface ProjectMaterialLog {
 
 export interface ProjectPayment {
   id: string;
-  projectId: string;
+  projectId: string | null;
+  projectName?: string | null;
+  customerId?: string | null;
+  customerName?: string | null;
   amount: number;
   type: "INCOMING" | "OUTGOING";
   paymentMode?: string | null;
@@ -304,7 +308,12 @@ export interface ProjectPayment {
   createdAt: string;
   project?: {
     name: string;
-  };
+    customerId?: string | null;
+  } | null;
+  customer?: {
+    id: string;
+    name: string;
+  } | null;
 }
 
 export interface Contractor {
@@ -321,6 +330,7 @@ export interface ContractorPayment {
   id: string;
   contractorId: string;
   projectId?: string | null;
+  projectName?: string | null;
   amount: number;
   type: "INCOMING" | "OUTGOING";
   paymentMode?: string | null;
@@ -332,7 +342,7 @@ export interface ContractorPayment {
   };
   project?: {
     name: string;
-  };
+  } | null;
 }
 
 export interface ContractorWorkLog {
