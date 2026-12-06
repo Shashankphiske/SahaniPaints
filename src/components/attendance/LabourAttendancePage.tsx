@@ -1291,7 +1291,7 @@ export default function LabourAttendancePage() {
                       displayValue={labourSearch}
                       options={(Array.isArray(laboursData) ? laboursData : []).map((l) => ({
                         id: l.id,
-                        label: isAdmin ? `${l.name} (₹${l.paymentPerDay}/day)` : l.name,
+                        label: l.name,
                       }))}
                       placeholder="Search by name..."
                       createResource="labours"
@@ -1342,10 +1342,7 @@ export default function LabourAttendancePage() {
                       </div>
                       <div className="space-y-2 max-h-56 overflow-y-auto">
                         {tempSelectedLabours.map(({ labour: l, shift }) => {
-                          const baseRate = Number(l.paymentPerDay || 0);
-                          const multiplier = shift === "DAY" ? 1.0 : shift === "NIGHT" ? 0.5 : 1.5;
-                          const calculatedWage = baseRate * multiplier;
-                          const { dayOccupied, nightOccupied, daySiteName, nightSiteName } = getOccupiedShifts(l.id, currentDate);
+                          const { dayOccupied, nightOccupied } = getOccupiedShifts(l.id, currentDate);
 
                           return (
                             <div
@@ -1354,11 +1351,6 @@ export default function LabourAttendancePage() {
                             >
                               <div className="space-y-0.5">
                                 <p className="text-xs font-bold text-slate-800 dark:text-slate-200">{l.name}</p>
-                                {isAdmin && (
-                                  <p className="text-[9px] text-slate-400 font-semibold">
-                                    Base: ₹{baseRate} · Wage: <span className="text-emerald-600 dark:text-emerald-400 font-bold">₹{calculatedWage}</span>
-                                  </p>
-                                )}
                               </div>
                               <div className="flex items-center gap-2">
                                 <select

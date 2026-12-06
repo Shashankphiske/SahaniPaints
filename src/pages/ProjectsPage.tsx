@@ -4923,8 +4923,9 @@ interface ProfitLossTabProps {
 }
 
 function ProfitLossTab({ fullProject, onSelectLabour }: ProfitLossTabProps) {
-  // Agreed price
-  const agreedPrice = Number(fullProject.agreedPrice || fullProject.totalAmount || 0);
+  // Agreed price & payments received
+  const agreedPrice = Number(fullProject.agreedPrice ?? fullProject.totalAmount ?? 0);
+  const paidAmount = Number(fullProject.paid || 0);
 
   // Group actual material usage logs on site by product (exclude quoted Measurements / projectProducts)
   const materialConsumptionList = useMemo(() => {
@@ -5052,6 +5053,10 @@ function ProfitLossTab({ fullProject, onSelectLabour }: ProfitLossTabProps) {
   const isProfit = profitLoss >= 0;
   const marginPercent = agreedPrice > 0 ? ((profitLoss / agreedPrice) * 100).toFixed(1) : "0.0";
 
+  const actualProfitLoss = paidAmount - totalCost;
+  const isActualProfit = actualProfitLoss >= 0;
+  const actualMarginPercent = paidAmount > 0 ? ((actualProfitLoss / paidAmount) * 100).toFixed(1) : "0.0";
+
   return (
     <div className="space-y-6">
       {/* Top Header */}
@@ -5062,20 +5067,32 @@ function ProfitLossTab({ fullProject, onSelectLabour }: ProfitLossTabProps) {
             Profit & Loss Statement
           </h3>
         </div>
-        <Badge
-          variant="outline"
-          className={`font-mono font-bold px-3 py-1 text-xs rounded-full self-start sm:self-auto ${
-            isProfit
-              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400 border-emerald-200"
-              : "bg-rose-50 text-rose-700 dark:bg-rose-950/20 dark:text-rose-400 border-rose-200"
-          }`}
-        >
-          {isProfit ? `+${marginPercent}% Net Profit Margin` : `${marginPercent}% Operational Deficit`}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Badge
+            variant="outline"
+            className={`font-mono font-bold px-3 py-1 text-xs rounded-full ${
+              isProfit
+                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400 border-emerald-200"
+                : "bg-rose-50 text-rose-700 dark:bg-rose-950/20 dark:text-rose-400 border-rose-200"
+            }`}
+          >
+            {isProfit ? `+${marginPercent}% Net Profit Margin` : `${marginPercent}% Operational Deficit`}
+          </Badge>
+          <Badge
+            variant="outline"
+            className={`font-mono font-bold px-3 py-1 text-xs rounded-full ${
+              isActualProfit
+                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400 border-emerald-200"
+                : "bg-rose-50 text-rose-700 dark:bg-rose-950/20 dark:text-rose-400 border-rose-200"
+            }`}
+          >
+            {isActualProfit ? "Actual Profit" : "Actual Deficit"}
+          </Badge>
+        </div>
       </div>
 
       {/* Primary KPI Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Revenue Card */}
         <Card className="border border-slate-200/80 dark:border-zinc-800/80 p-5 shadow-sm-soft bg-white dark:bg-zinc-950 rounded-2xl">
           <div className="flex items-center justify-between mb-1.5">
@@ -5089,12 +5106,12 @@ function ProfitLossTab({ fullProject, onSelectLabour }: ProfitLossTabProps) {
           <div className="text-xs text-muted-foreground mt-2 space-y-1 pt-2 border-t border-slate-100 dark:border-zinc-900">
             <div className="flex justify-between">
               <span>Received from Client:</span>
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">₹{fmt(fullProject.paid || 0)}</span>
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">₹{fmt(paidAmount)}</span>
             </div>
             <div className="flex justify-between">
               <span>Receivable Balance:</span>
               <span className="font-semibold text-slate-700 dark:text-slate-300">
-                ₹{fmt(Math.max(0, agreedPrice - (Number(fullProject.paid) || 0)))}
+                ₹{fmt(Math.max(0, agreedPrice - paidAmount))}
               </span>
             </div>
           </div>
@@ -5128,7 +5145,7 @@ function ProfitLossTab({ fullProject, onSelectLabour }: ProfitLossTabProps) {
           </div>
         </Card>
 
-        {/* Net Margin Card */}
+        {/* Net Margin Card (Total Agreed Price - Expenses) */}
         <Card
           className={`border p-5 shadow-sm-soft rounded-2xl transition-all ${
             isProfit
@@ -5165,6 +5182,48 @@ function ProfitLossTab({ fullProject, onSelectLabour }: ProfitLossTabProps) {
             {isProfit
               ? `Estimated profit represents ${marginPercent}% of contract value.`
               : `Current costs exceed contract value by ${Math.abs(Number(marginPercent))}%.`}
+          </p>
+        </Card>
+
+        {/* Actual Profit / Deficit Card (Payments Received - Expenses) */}
+        <Card
+          className={`border p-5 shadow-sm-soft rounded-2xl transition-all ${
+            isActualProfit
+              ? "bg-emerald-50/50 border-emerald-200/70 dark:bg-emerald-950/15 dark:border-emerald-900/40"
+              : "bg-rose-50/50 border-rose-200/70 dark:bg-rose-950/15 dark:border-rose-900/40"
+          }`}
+        >
+          <div className="flex items-center justify-between mb-1.5">
+            <div className={`flex items-center gap-2 ${isActualProfit ? "text-emerald-600" : "text-rose-600"}`}>
+              <IndianRupee className="h-4.5 w-4.5" />
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400">
+                {isActualProfit ? "Actual Profit" : "Actual Deficit"}
+              </span>
+            </div>
+            <Badge
+              variant="outline"
+              className={`text-[10px] font-bold ${
+                isActualProfit
+                  ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/30 dark:text-emerald-400"
+                  : "bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-900/30 dark:text-rose-400"
+              }`}
+            >
+              {isActualProfit ? "Positive" : "Negative"}
+            </Badge>
+          </div>
+          <p
+            className={`text-2xl font-extrabold ${
+              isActualProfit ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
+            }`}
+          >
+            {isActualProfit ? "+" : ""}₹{fmt(actualProfitLoss)}
+          </p>
+          <p className="text-xs text-muted-foreground mt-2 pt-2 border-t border-slate-200/60 dark:border-zinc-800/60">
+            {isActualProfit
+              ? paidAmount > 0
+                ? `Payments received exceed expenses (${actualMarginPercent}% of ₹${fmt(paidAmount)} received).`
+                : "Payments received minus total project expenses."
+              : `Expenses exceed payments received (₹${fmt(paidAmount)} received vs ₹${fmt(totalCost)} cost).`}
           </p>
         </Card>
       </div>

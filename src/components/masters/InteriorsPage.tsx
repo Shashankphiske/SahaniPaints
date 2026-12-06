@@ -108,6 +108,9 @@ export default function InteriorsPage() {
   const handleSave = (formData: Partial<Interior>) => {
     if (editingItem) {
       update({ id: editingItem.id, data: formData });
+    } else if (dashboardItem) {
+      update({ id: dashboardItem.id, data: formData });
+      setDashboardItem({ ...dashboardItem, ...formData } as Interior);
     } else {
       create(formData);
     }
@@ -129,36 +132,49 @@ export default function InteriorsPage() {
   };
 
   return (
-    <MasterPageLayout
-      title="Interior Designers"
-      resource="interiors"
-      searchPlaceholder="Search interior designers by name, phone or email..."
-      onSearch={handleSearch}
-      onSearchSubmit={handleSearchSubmit}
-      onAdd={() => {
-        setEditingItem(null);
-        setIsModalOpen(true);
-      }}
-    >
-      <DataTable
-        data={filtered}
-        columns={visibleColumns}
-        isLoading={isLoading}
-        onEdit={handleEdit}
-        onDelete={handleDelete}
-        onRowClick={(item) => setDashboardItem(item)}
-      />
+    <>
+      {!dashboardItem && (
+        <MasterPageLayout
+          title="Interior Designers"
+          resource="interiors"
+          searchPlaceholder="Search interior designers by name, phone or email..."
+          onSearch={handleSearch}
+          onSearchSubmit={handleSearchSubmit}
+          onAdd={() => {
+            setEditingItem(null);
+            setIsModalOpen(true);
+          }}
+        >
+          <DataTable
+            data={filtered}
+            columns={visibleColumns}
+            isLoading={isLoading}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+            onRowClick={(item) => setDashboardItem(item)}
+          />
 
-      <div className="rounded-xl border border-border overflow-hidden">
-        <LoadMoreFooter
-          loadedCount={filtered.length}
-          totalCount={totalCount}
-          hasNextPage={hasNextPage}
-          isFetchingNextPage={isFetchingNextPage}
-          onLoadMore={() => fetchNextPage()}
-          itemLabel="interiors"
+          <div className="rounded-xl border border-border overflow-hidden">
+            <LoadMoreFooter
+              loadedCount={filtered.length}
+              totalCount={totalCount}
+              hasNextPage={hasNextPage}
+              isFetchingNextPage={isFetchingNextPage}
+              onLoadMore={() => fetchNextPage()}
+              itemLabel="interiors"
+            />
+          </div>
+        </MasterPageLayout>
+      )}
+
+      {/* Designer Full-Page Details View */}
+      {dashboardItem && !isModalOpen && (
+        <InteriorDashboard
+          interior={dashboardItem as any}
+          onBack={() => setDashboardItem(null)}
+          handleSave={handleSave}
         />
-      </div>
+      )}
 
       {/* Create / Edit Modal */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
@@ -180,14 +196,6 @@ export default function InteriorsPage() {
           />
         </DialogContent>
       </Dialog>
-
-      {/* Designer Dashboard View */}
-      {dashboardItem && (
-        <InteriorDashboard
-          interior={dashboardItem as any}
-          onClose={() => setDashboardItem(null)}
-        />
-      )}
-    </MasterPageLayout>
+    </>
   );
 }

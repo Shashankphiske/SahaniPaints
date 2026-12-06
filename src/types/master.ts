@@ -345,6 +345,25 @@ export interface ContractorPayment {
   } | null;
 }
 
+export interface InteriorPayment {
+  id: string;
+  interiorId: string;
+  projectId?: string | null;
+  projectName?: string | null;
+  amount: number;
+  type: "INCOMING" | "OUTGOING";
+  paymentMode?: string | null;
+  paymentDate: string;
+  remarks?: string | null;
+  createdAt: string;
+  interior?: {
+    name: string;
+  };
+  project?: {
+    name: string;
+  } | null;
+}
+
 export interface ContractorWorkLog {
   id: string;
   date: string;
