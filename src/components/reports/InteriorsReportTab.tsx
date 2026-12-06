@@ -93,8 +93,8 @@ export function InteriorsReportTab({ filter }: { filter?: ReportFilter }) {
           <span className="text-xs text-muted-foreground font-medium">{designerBreakdown.length} designers</span>
         </div>
 
-        <div className="overflow-x-auto border border-border/60 rounded-lg">
-          <table className="w-full text-xs text-left">
+        <div className="w-full overflow-x-auto border border-border/60 rounded-lg">
+          <table className="w-full min-w-[640px] text-xs text-left">
             <thead className="bg-muted/40 text-muted-foreground uppercase text-[10px] font-bold tracking-wider border-b border-border/60">
               <tr>
                 <th className="px-3.5 py-2.5">Designer Name</th>

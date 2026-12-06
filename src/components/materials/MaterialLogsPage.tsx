@@ -12,6 +12,12 @@ import { useToast } from "@/hooks/use-toast";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { LoadMoreFooter } from "@/components/ui/LoadMoreFooter";
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Calendar,
   Building,
   PackagePlus,
@@ -19,6 +25,7 @@ import {
   Plus,
   Minus,
   Loader2,
+  Pencil,
   Trash2,
   Package,
   ChevronDown,
@@ -122,6 +129,22 @@ export default function MaterialLogsPage() {
   // Search fields
   const [siteSearch, setSiteSearch] = useState("");
   const [detailProductSearch, setDetailProductSearch] = useState("");
+
+  // Edit log entry dialog state
+  const [editingLog, setEditingLog] = useState<ProjectMaterialLog | null>(null);
+  const [editDate, setEditDate] = useState("");
+  const [editProductName, setEditProductName] = useState("");
+  const [editProductDisplay, setEditProductDisplay] = useState("");
+  const [editProductId, setEditProductId] = useState("");
+  const [editQuantity, setEditQuantity] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const editVariations = useMemo(() => {
+    if (!editProductName) return [];
+    return allProducts.filter(
+      (p) => p.name?.toLowerCase().trim() === editProductName.toLowerCase().trim()
+    );
+  }, [allProducts, editProductName]);
 
   // Filters state for ledger table
   const [showFilterCard, setShowFilterCard] = useState(false);
@@ -606,6 +629,132 @@ export default function MaterialLogsPage() {
         description: err.message || "Could not delete log.",
         variant: "destructive",
       });
+    }
+  };
+
+  const openEditLogModal = (entry: ProjectMaterialLog) => {
+    const prod = entry.product || allProducts.find((p) => p.id === entry.productId);
+    const prodName = prod?.name || "";
+    const entryDateStr = entry.date
+      ? new Date(entry.date).toISOString().split("T")[0]
+      : selectedDetailGroup?.date || new Date().toISOString().split("T")[0];
+    setEditingLog(entry);
+    setEditDate(entryDateStr);
+    setEditProductName(prodName);
+    setEditProductDisplay(prodName);
+    setEditProductId(entry.productId);
+    setEditQuantity(String(Number(entry.quantity || 1)));
+  };
+
+  const handleUpdateLog = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingLog) return;
+
+    const numericQty = Number(editQuantity);
+    if (!editProductId) {
+      toast({
+        title: "Product required",
+        description: "Please select a product and pack size.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (isNaN(numericQty) || numericQty <= 0) {
+      toast({
+        title: "Invalid quantity",
+        description: "Please enter a positive pack quantity.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      const updated = await apiRequest.update<ProjectMaterialLog>(
+        "project-material-logs",
+        editingLog.id,
+        {
+          productId: editProductId,
+          quantity: numericQty,
+          date: editDate,
+        }
+      );
+
+      const oldProd = editingLog.product || allProducts.find((p) => p.id === editingLog.productId);
+      const newProd = (updated as any)?.product || allProducts.find((p) => p.id === editProductId);
+      const oldValue = Number(editingLog.quantity || 0) * Number(oldProd?.price || 0);
+      const newValue = numericQty * Number(newProd?.price || 0);
+      const valueDiff = newValue - oldValue;
+      const movedToOtherDate = Boolean(selectedDetailGroup && editDate !== selectedDetailGroup.date);
+
+      queryClient.setQueryData<any>(
+        ["material-logs-items", selectedDetailGroup?.projectId, selectedDetailGroup?.date, debouncedDetailSearch],
+        (old: any) => {
+          if (!old?.pages) return old;
+          return {
+            ...old,
+            pages: old.pages.map((p: any) => {
+              const prevRecords = p.records ?? [];
+              const nextRecords = movedToOtherDate
+                ? prevRecords.filter((item: ProjectMaterialLog) => item.id !== editingLog.id)
+                : prevRecords.map((item: ProjectMaterialLog) =>
+                    item.id === editingLog.id ? { ...item, ...updated } : item
+                  );
+              const removedCount = prevRecords.length - nextRecords.length;
+              return {
+                ...p,
+                records: nextRecords,
+                ...(typeof p.total === "number" ? { total: Math.max(0, p.total - removedCount) } : {}),
+              };
+            }),
+          };
+        }
+      );
+
+      setSelectedDetailGroup((prev) =>
+        prev
+          ? {
+              ...prev,
+              totalItems: movedToOtherDate ? Math.max(0, prev.totalItems - 1) : prev.totalItems,
+              ...(prev.totalValue !== undefined
+                ? {
+                    totalValue: Math.max(
+                      0,
+                      prev.totalValue + (movedToOtherDate ? -oldValue : valueDiff)
+                    ),
+                  }
+                : {}),
+            }
+          : prev
+      );
+      setSelectedProjectView((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...(prev.totalValue !== undefined
+                ? { totalValue: Math.max(0, prev.totalValue + valueDiff) }
+                : {}),
+            }
+          : prev
+      );
+
+      queryClient.invalidateQueries({ queryKey: ["material-logs-projects"] });
+      queryClient.invalidateQueries({ queryKey: ["material-logs-dates"] });
+      queryClient.invalidateQueries({ queryKey: ["material-logs-items"] });
+
+      toast({
+        title: "Material log updated",
+        description: `Updated log for "${newProd?.name || "Product"}".`,
+      });
+      setEditingLog(null);
+    } catch (err: any) {
+      toast({
+        title: "Update failed",
+        description: err.message || "Could not update material log.",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -1682,13 +1831,33 @@ export default function MaterialLogsPage() {
                                   </td>
                                 )}
                                 <td className="p-4 align-middle text-center">
-                                  <button
-                                    onClick={() => handleDeleteLogs(group.records, prod?.name || "Product")}
-                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-all"
-                                    title={hasMultiple ? `Delete all ${group.records.length} logs` : "Delete Log"}
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </button>
+                                  <div className="inline-flex items-center justify-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (hasMultiple) {
+                                          setExpandedMaterialIds((prev) => ({
+                                            ...prev,
+                                            [group.productId]: true,
+                                          }));
+                                        } else if (group.records[0]) {
+                                          openEditLogModal(group.records[0]);
+                                        }
+                                      }}
+                                      className="p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition-all"
+                                      title={hasMultiple ? "Expand to edit individual entries" : "Edit Log"}
+                                    >
+                                      <Pencil className="h-4 w-4" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteLogs(group.records, prod?.name || "Product")}
+                                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-all"
+                                      title={hasMultiple ? `Delete all ${group.records.length} logs` : "Delete Log"}
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </button>
+                                  </div>
                                 </td>
                               </tr>
                               {hasMultiple && isExpanded && (
@@ -1721,13 +1890,24 @@ export default function MaterialLogsPage() {
                                                       : "—"}
                                                   </span>
                                                 )}
-                                                <button
-                                                  onClick={() => handleDeleteLogs([entry], prod?.name || "Product")}
-                                                  className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-all"
-                                                  title="Delete this entry"
-                                                >
-                                                  <Trash2 className="h-3.5 w-3.5" />
-                                                </button>
+                                                <div className="inline-flex items-center gap-1">
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => openEditLogModal(entry)}
+                                                    className="p-1 rounded text-slate-400 hover:text-primary hover:bg-primary/10 transition-all"
+                                                    title="Edit this entry"
+                                                  >
+                                                    <Pencil className="h-3.5 w-3.5" />
+                                                  </button>
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteLogs([entry], prod?.name || "Product")}
+                                                    className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-all"
+                                                    title="Delete this entry"
+                                                  >
+                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                  </button>
+                                                </div>
                                               </div>
                                             </div>
                                           );
@@ -1757,6 +1937,125 @@ export default function MaterialLogsPage() {
           </div>
         </div>
       )}
+
+      {/* Edit Material Log Entry Dialog */}
+      <Dialog open={!!editingLog} onOpenChange={(open) => !open && setEditingLog(null)}>
+        <DialogContent className="max-w-md overflow-visible">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-bold">
+              <Pencil className="h-4 w-4 text-primary" />
+              Edit Material Log
+            </DialogTitle>
+          </DialogHeader>
+
+          <form onSubmit={handleUpdateLog} className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                Log Date *
+              </label>
+              <Input
+                type="date"
+                required
+                value={editDate}
+                onChange={(e) => setEditDate(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5 relative overflow-visible">
+              <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                Product *
+              </label>
+              <SearchableSelect
+                value={editProductName}
+                displayValue={editProductDisplay}
+                options={productOptions}
+                placeholder="Select paint product..."
+                onSearchChange={setEditProductDisplay}
+                onSelect={(name, _label, variantId) => {
+                  setEditProductName(name);
+                  setEditProductDisplay(name);
+                  if (variantId) {
+                    setEditProductId(variantId);
+                  } else {
+                    const matched = allProducts.filter(
+                      (p) => p.name?.toLowerCase().trim() === name.toLowerCase().trim()
+                    );
+                    setEditProductId(matched[0]?.id || "");
+                  }
+                }}
+                onClear={() => {
+                  setEditProductName("");
+                  setEditProductDisplay("");
+                  setEditProductId("");
+                }}
+                onEnter={(val) => allProductsQuery.forceServerSearch(val)}
+                hasMoreBackend={allProductsQuery.hasNextPage}
+                onLoadMore={allProductsQuery.fetchNextPage}
+                isLoadingMore={allProductsQuery.isFetchingNextPage}
+                isSearching={allProductsQuery.isServerSearching}
+                totalCount={allProductsQuery.totalCount}
+              />
+            </div>
+
+            {editVariations.length > 1 && (
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                  Pack Size *
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {editVariations.map((v) => {
+                    const active = editProductId === v.id;
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => setEditProductId(v.id)}
+                        className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
+                          active
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "bg-background hover:bg-muted border-border"
+                        }`}
+                      >
+                        {v.size || "1ltr"}
+                        {isAdmin && v.price ? ` (₹${Number(v.price).toLocaleString("en-IN")})` : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                Quantity (Packs) *
+              </label>
+              <Input
+                type="number"
+                required
+                min="0.01"
+                step="0.01"
+                value={editQuantity}
+                onChange={(e) => setEditQuantity(e.target.value)}
+                className="font-bold"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditingLog(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={savingEdit}>
+                {savingEdit && <Loader2 className="h-4 w-4 animate-spin mr-1.5" />}
+                Save Changes
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

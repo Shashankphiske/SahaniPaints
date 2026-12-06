@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,123 +69,121 @@ export default function ReportsPage() {
   };
 
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
-        {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-4">
-          <div>
-            <h2 className={`${TYPOGRAPHY.pageTitle} flex items-center gap-2`}>
-              <BarChart3 className="h-6 w-6 text-primary" />
-              Reports & Business Intelligence
-            </h2>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowFilter((prev) => !prev)}
-              className="h-8 text-xs flex items-center gap-1.5"
-            >
-              <CalendarDays className="h-3.5 w-3.5" />
-              {showFilter ? "Hide Date Filter" : "Filter Date Range"}
-            </Button>
-          </div>
+    <div className="space-y-6 w-full min-w-0">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-4">
+        <div>
+          <h2 className={`${TYPOGRAPHY.pageTitle} flex items-center gap-2`}>
+            <BarChart3 className="h-6 w-6 text-primary shrink-0" />
+            Reports & Business Intelligence
+          </h2>
         </div>
 
-        {/* Date Filter Panel */}
-        {showFilter && (
-          <div className="bg-muted/30 border border-border/80 rounded-xl p-4 space-y-3 animate-fade-in">
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs">Start Date</Label>
-                <Input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="h-8 text-xs w-40 bg-background"
-                />
-              </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowFilter((prev) => !prev)}
+            className="h-8 text-xs flex items-center gap-1.5"
+          >
+            <CalendarDays className="h-3.5 w-3.5" />
+            {showFilter ? "Hide Date Filter" : "Filter Date Range"}
+          </Button>
+        </div>
+      </div>
 
-              <div className="space-y-1">
-                <Label className="text-xs">End Date</Label>
-                <Input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="h-8 text-xs w-40 bg-background"
-                />
-              </div>
-
-              <div className="flex gap-2">
-                <Button size="sm" className="h-8 text-xs" onClick={handleApplyFilter}>
-                  Apply
-                </Button>
-                <Button size="sm" variant="outline" className="h-8 text-xs" onClick={handleResetFilter}>
-                  <RotateCcw className="h-3 w-3 mr-1" /> Reset
-                </Button>
-              </div>
+      {/* Date Filter Panel */}
+      {showFilter && (
+        <div className="bg-muted/30 border border-border/80 rounded-xl p-4 space-y-3 animate-fade-in">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="space-y-1 w-full sm:w-40">
+              <Label className="text-xs">Start Date</Label>
+              <Input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="h-8 text-xs w-full bg-background"
+              />
             </div>
 
-            {/* Quick Presets */}
-            <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
-              <span className="font-medium">Quick Presets:</span>
-              <button
-                onClick={() => applyPreset("month")}
-                className="px-2 py-0.5 rounded bg-muted hover:bg-muted/80 text-foreground transition-colors"
-              >
-                This Month
-              </button>
-              <button
-                onClick={() => applyPreset("quarter")}
-                className="px-2 py-0.5 rounded bg-muted hover:bg-muted/80 text-foreground transition-colors"
-              >
-                This Quarter
-              </button>
-              <button
-                onClick={() => applyPreset("year")}
-                className="px-2 py-0.5 rounded bg-muted hover:bg-muted/80 text-foreground transition-colors"
-              >
-                This Year
-              </button>
+            <div className="space-y-1 w-full sm:w-40">
+              <Label className="text-xs">End Date</Label>
+              <Input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="h-8 text-xs w-full bg-background"
+              />
+            </div>
+
+            <div className="flex gap-2">
+              <Button size="sm" className="h-8 text-xs" onClick={handleApplyFilter}>
+                Apply
+              </Button>
+              <Button size="sm" variant="outline" className="h-8 text-xs" onClick={handleResetFilter}>
+                <RotateCcw className="h-3 w-3 mr-1" /> Reset
+              </Button>
             </div>
           </div>
-        )}
 
-        {/* Main Tabs Navigation */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="bg-muted/40 p-1 border border-border/60 rounded-xl grid grid-cols-2 md:grid-cols-4 w-full max-w-2xl h-auto">
-            <TabsTrigger value="projects" className="py-2 text-xs font-semibold flex items-center gap-1.5 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm">
-              <FolderOpen className="h-3.5 w-3.5" /> Projects
-            </TabsTrigger>
-            <TabsTrigger value="payments" className="py-2 text-xs font-semibold flex items-center gap-1.5 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm">
-              <CreditCard className="h-3.5 w-3.5" /> Payments
-            </TabsTrigger>
-            <TabsTrigger value="interiors" className="py-2 text-xs font-semibold flex items-center gap-1.5 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm">
-              <Users className="h-3.5 w-3.5" /> Interiors
-            </TabsTrigger>
-            <TabsTrigger value="products" className="py-2 text-xs font-semibold flex items-center gap-1.5 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm">
-              <Package className="h-3.5 w-3.5" /> Products
-            </TabsTrigger>
-          </TabsList>
+          {/* Quick Presets */}
+          <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
+            <span className="font-medium">Quick Presets:</span>
+            <button
+              onClick={() => applyPreset("month")}
+              className="px-2 py-0.5 rounded bg-muted hover:bg-muted/80 text-foreground transition-colors"
+            >
+              This Month
+            </button>
+            <button
+              onClick={() => applyPreset("quarter")}
+              className="px-2 py-0.5 rounded bg-muted hover:bg-muted/80 text-foreground transition-colors"
+            >
+              This Quarter
+            </button>
+            <button
+              onClick={() => applyPreset("year")}
+              className="px-2 py-0.5 rounded bg-muted hover:bg-muted/80 text-foreground transition-colors"
+            >
+              This Year
+            </button>
+          </div>
+        </div>
+      )}
 
-          <TabsContent value="projects" className="mt-0 focus-visible:outline-none">
-            <ProjectsReportTab filter={filter} />
-          </TabsContent>
+      {/* Main Tabs Navigation */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6 w-full min-w-0">
+        <TabsList className="bg-muted/40 p-1 border border-border/60 rounded-xl grid grid-cols-2 sm:grid-cols-4 w-full max-w-2xl h-auto">
+          <TabsTrigger value="projects" className="py-2 text-xs font-semibold flex items-center gap-1.5 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm">
+            <FolderOpen className="h-3.5 w-3.5" /> Projects
+          </TabsTrigger>
+          <TabsTrigger value="payments" className="py-2 text-xs font-semibold flex items-center gap-1.5 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm">
+            <CreditCard className="h-3.5 w-3.5" /> Payments
+          </TabsTrigger>
+          <TabsTrigger value="interiors" className="py-2 text-xs font-semibold flex items-center gap-1.5 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm">
+            <Users className="h-3.5 w-3.5" /> Interiors
+          </TabsTrigger>
+          <TabsTrigger value="products" className="py-2 text-xs font-semibold flex items-center gap-1.5 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm">
+            <Package className="h-3.5 w-3.5" /> Products
+          </TabsTrigger>
+        </TabsList>
 
-          <TabsContent value="payments" className="mt-0 focus-visible:outline-none">
-            <PaymentsReportTab filter={filter} />
-          </TabsContent>
+        <TabsContent value="projects" className="mt-0 focus-visible:outline-none">
+          <ProjectsReportTab filter={filter} />
+        </TabsContent>
 
-          <TabsContent value="interiors" className="mt-0 focus-visible:outline-none">
-            <InteriorsReportTab filter={filter} />
-          </TabsContent>
+        <TabsContent value="payments" className="mt-0 focus-visible:outline-none">
+          <PaymentsReportTab filter={filter} />
+        </TabsContent>
 
-          <TabsContent value="products" className="mt-0 focus-visible:outline-none">
-            <ProductsReportTab filter={filter} />
-          </TabsContent>
-        </Tabs>
-      </div>
-    </DashboardLayout>
+        <TabsContent value="interiors" className="mt-0 focus-visible:outline-none">
+          <InteriorsReportTab filter={filter} />
+        </TabsContent>
+
+        <TabsContent value="products" className="mt-0 focus-visible:outline-none">
+          <ProductsReportTab filter={filter} />
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 }

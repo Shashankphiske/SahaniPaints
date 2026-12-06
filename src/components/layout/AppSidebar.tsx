@@ -75,6 +75,8 @@ const mainItems = [
   { title: "Regular Payments Book", url: "/contractor-payments", icon: Briefcase },
   { title: "Mangalwar Payment Book", url: "/weekly-diary", icon: BookOpen },
   { title: "Reports", url: "/reports", icon: BarChart3 },
+  { title: "Site Colors", url: "/masters/site-colors", icon: Paintbrush },
+  { title: "Tasks", url: "/tasks", icon: ListChecks },
 ];
 
 const mastersItems = [
@@ -83,13 +85,11 @@ const mastersItems = [
   { title: "Interiors", url: "/masters/interiors", icon: Home },
   { title: "Users", url: "/masters/users", icon: UserCheck },
   { title: "Colors", url: "/masters/colors", icon: Palette },
-  { title: "Site Colors", url: "/masters/site-colors", icon: Paintbrush },
   { title: "Labours", url: "/masters/labours", icon: Hammer },
   { title: "Contractors", url: "/masters/contractors", icon: Briefcase },
 ];
 
 const bottomItems = [
-  { title: "Tasks", url: "/tasks", icon: ListChecks },
   { title: "Stores", url: "/masters/stores", icon: Store },
   { title: "Activity Logs", url: "/activity-logs", icon: Activity },
   { title: "Settings", url: "/settings", icon: Settings },
