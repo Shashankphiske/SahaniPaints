@@ -34,7 +34,7 @@ const formatWeekRangeLabel = (start: Date, end: Date) => {
 };
 
 export function CashFlowWidget() {
-  const { data: projectPaymentsRaw } = useMasterData<ProjectPayment>("payments");
+  const { data: projectPaymentsRaw } = useMasterData<ProjectPayment>("project-payments");
   const { data: contractorPaymentsRaw } = useMasterData<ContractorPayment>("contractor-payments");
   const { data: labourPaymentsRaw } = useMasterData<LabourPayment>("labour-payments");
   const { data: projectsRaw } = useMasterData<Project>("projects");

@@ -72,8 +72,8 @@ interface ReportData {
 }
 
 function ReportsSection() {
-  const { user } = useAuth();
-  const isAdmin = user?.role === "ADMIN";
+  const { hasAccess } = useAuth();
+  const canViewPerformanceAnalytics = hasAccess("performance-analytics");
   const { initialStart, initialEnd } = useMemo(() => {
     const now = new Date();
     const currentYear = now.getFullYear();
@@ -196,7 +196,7 @@ function ReportsSection() {
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
         </div>
       ) : report ? (
-        <div className={`grid grid-cols-1 ${isAdmin ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-2 max-w-sm"} gap-4`}>
+        <div className={`grid grid-cols-1 ${canViewPerformanceAnalytics ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-2 max-w-sm"} gap-4`}>
           <ReportCard
             title="Running Projects"
             value={String(report.totalProjects ?? 0)}
@@ -205,7 +205,7 @@ function ReportsSection() {
             onClick={() => setModalCardType("running-projects")}
           />
 
-          {isAdmin && (
+          {canViewPerformanceAnalytics && (
             <>
               <ReportCard
             title="Total Projects Value"
@@ -252,8 +252,9 @@ function ReportsSection() {
 }
 
 export default function Index() {
-  const { user } = useAuth();
-  const isAdmin = user?.role === "ADMIN";
+  const { hasAccess } = useAuth();
+  const canViewPerformanceAnalytics = hasAccess("performance-analytics");
+  const canViewWeeklyCashflow = hasAccess("weekly-cashflow");
   return (
     <DashboardLayout>
       <div className="space-y-8 animate-fade-in">
@@ -261,11 +262,11 @@ export default function Index() {
           <CardTitle className={`${TYPOGRAPHY.pageTitle} select-none`}>Paints Dashboard</CardTitle>
           <p className={TYPOGRAPHY.mutedContent}>Welcome to your Paints overview panel</p>
         </div>
-        <ReportsSection />
+        {canViewPerformanceAnalytics && <ReportsSection />}
         <LowMaterialsSection />
         <ProjectSection />
         <TaskSection />
-        {isAdmin && <CashFlowWidget />}
+        {canViewWeeklyCashflow && <CashFlowWidget />}
         <InquirySection />
       </div>
     </DashboardLayout>

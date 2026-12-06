@@ -124,8 +124,8 @@ export function DashboardCardDetailsModal({
   endDate,
 }: DashboardCardDetailsModalProps) {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const isAdmin = user?.role === "ADMIN";
+  const { hasAccess } = useAuth();
+  const canViewFinancials = hasAccess("performance-analytics");
   const [activeTab, setActiveTab] = useState<DashboardCardType>(initialCardType);
   const [allTime, setAllTime] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -235,10 +235,10 @@ export function DashboardCardDetailsModal({
     let rows: (string | number)[][] = [];
 
     if (activeTab === "running-projects" || activeTab === "total-value") {
-      headers = isAdmin
+      headers = canViewFinancials
         ? ["Project Name", "Customer", "Phone", "Status", "Valuation (₹)", "Received (₹)", "Due (₹)", "Progress (%)", "Project Date", "Supervisor"]
         : ["Project Name", "Customer", "Phone", "Status", "Progress (%)", "Project Date", "Supervisor"];
-      rows = displayItems.map((p) => isAdmin ? [
+      rows = displayItems.map((p) => canViewFinancials ? [
         p.name ?? "",
         p.customerName ?? "",
         p.customerPhone ?? "",
@@ -313,27 +313,31 @@ export function DashboardCardDetailsModal({
       color: "text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/20",
       activeBg: "bg-blue-600 text-white shadow-sm shadow-blue-500/25",
     },
-    {
-      type: "total-value" as const,
-      label: "Projects Valuation",
-      icon: TrendingUp,
-      color: "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
-      activeBg: "bg-emerald-600 text-white shadow-sm shadow-emerald-500/25",
-    },
-    {
-      type: "revenue-received" as const,
-      label: "Revenue Received",
-      icon: IndianRupee,
-      color: "text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border-indigo-500/20",
-      activeBg: "bg-indigo-600 text-white shadow-sm shadow-indigo-500/25",
-    },
-    {
-      type: "revenue-due" as const,
-      label: "Revenue Due",
-      icon: Clock,
-      color: "text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20",
-      activeBg: "bg-amber-600 text-white shadow-sm shadow-amber-500/25",
-    },
+    ...(canViewFinancials
+      ? [
+          {
+            type: "total-value" as const,
+            label: "Projects Valuation",
+            icon: TrendingUp,
+            color: "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
+            activeBg: "bg-emerald-600 text-white shadow-sm shadow-emerald-500/25",
+          },
+          {
+            type: "revenue-received" as const,
+            label: "Revenue Received",
+            icon: IndianRupee,
+            color: "text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border-indigo-500/20",
+            activeBg: "bg-indigo-600 text-white shadow-sm shadow-indigo-500/25",
+          },
+          {
+            type: "revenue-due" as const,
+            label: "Revenue Due",
+            icon: Clock,
+            color: "text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20",
+            activeBg: "bg-amber-600 text-white shadow-sm shadow-amber-500/25",
+          },
+        ]
+      : []),
   ];
 
   const currentTabConfig = tabConfigs.find((t) => t.type === activeTab) || tabConfigs[0];
@@ -432,7 +436,7 @@ export function DashboardCardDetailsModal({
                 <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Running Count</p>
                 <p className="text-lg font-bold text-blue-600 dark:text-blue-400 mt-0.5">{summary.totalCount ?? 0}</p>
               </div>
-              {isAdmin && (
+              {canViewFinancials && (
                 <>
                   <div className="bg-card border border-border/80 rounded-xl p-3 shadow-xs">
                     <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Total Valuation</p>
@@ -671,7 +675,7 @@ export function DashboardCardDetailsModal({
                         <th className="py-3 px-4">Project Name</th>
                         <th className="py-3 px-4">Customer</th>
                         <th className="py-3 px-4">Status</th>
-                        {isAdmin && (
+                        {canViewFinancials && (
                           <>
                             <th className="py-3 px-4 text-right">Valuation</th>
                             <th className="py-3 px-4 text-right">Received</th>
@@ -815,7 +819,7 @@ export function DashboardCardDetailsModal({
                           </Badge>
                         </td>
 
-                        {isAdmin && (
+                        {canViewFinancials && (
                           <>
                             <td className="py-3 px-4 text-right whitespace-nowrap font-bold text-foreground font-mono">
                               ₹{fmt(item.valuation)}
@@ -899,7 +903,7 @@ export function DashboardCardDetailsModal({
           </div>
 
           <div className="flex items-center gap-3">
-            {isAdmin && (
+            {canViewFinancials && (
               <span className="font-semibold text-foreground">
                 Total Valuation in view: ₹
                 {fmt(

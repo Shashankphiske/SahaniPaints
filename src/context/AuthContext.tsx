@@ -179,6 +179,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (key: string) => {
       if (!user) return false;
       if (user.role === "ADMIN") return true;
+      if (
+        key === "dashboard" &&
+        (accessSet.has("performance-analytics") || accessSet.has("weekly-cashflow"))
+      ) {
+        return true;
+      }
       return accessSet.has(key);
     },
     [user, accessSet]

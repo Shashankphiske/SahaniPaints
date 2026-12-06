@@ -24,6 +24,8 @@ interface Authorization {
 
 const ALL_PAGES = [
   { key: "dashboard", label: "Dashboard" },
+  { key: "performance-analytics", label: "Performance Analytics" },
+  { key: "weekly-cashflow", label: "Weekly Cashflow" },
   { key: "customers", label: "Customers" },
   { key: "brands", label: "Brands" },
   { key: "products", label: "Products" },
@@ -35,6 +37,8 @@ const ALL_PAGES = [
   { key: "labours", label: "Labours" },
   { key: "labour-attendance", label: "Labour Attendance" },
 ];
+
+const DASHBOARD_DEPENDENT_KEYS = ["performance-analytics", "weekly-cashflow"];
 
 const collectAccess = (records: Authorization[]): Set<string> => {
   const set = new Set<string>();
@@ -150,8 +154,17 @@ function UserDetailPage({
   const toggle = (key: string) => {
     setAccess((prev) => {
       const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
+      if (next.has(key)) {
+        next.delete(key);
+        if (key === "dashboard") {
+          DASHBOARD_DEPENDENT_KEYS.forEach((dep) => next.delete(dep));
+        }
+      } else {
+        next.add(key);
+        if (DASHBOARD_DEPENDENT_KEYS.includes(key)) {
+          next.add("dashboard");
+        }
+      }
       return next;
     });
     setDirty(true);
@@ -167,7 +180,11 @@ function UserDetailPage({
   const handleSave = async () => {
     setSaving(true);
     try {
-      await onSaveAuth(user.id, access, userAuthorizations);
+      const nextToSave = new Set(access);
+      if (DASHBOARD_DEPENDENT_KEYS.some((dep) => nextToSave.has(dep))) {
+        nextToSave.add("dashboard");
+      }
+      await onSaveAuth(user.id, nextToSave, userAuthorizations);
       setDirty(false);
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
