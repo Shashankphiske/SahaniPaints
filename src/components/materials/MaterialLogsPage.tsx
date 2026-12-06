@@ -773,6 +773,26 @@ export default function MaterialLogsPage() {
     }
   };
 
+  const formatLoggedDateTime = (dateVal?: string | Date | null) => {
+    if (!dateVal) return "—";
+    try {
+      const d = new Date(dateVal);
+      if (isNaN(d.getTime())) return "—";
+      const datePart = d.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
+      const timePart = d.toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      return `${datePart}, ${timePart}`;
+    } catch {
+      return "—";
+    }
+  };
+
   const handleOpenProjectView = (proj: ProjectLogSummary) => {
     setSelectedProjectView(proj);
     setSelectedDetailGroup(null);
@@ -1772,6 +1792,9 @@ export default function MaterialLogsPage() {
                               Total Price
                             </th>
                           )}
+                          <th className="h-12 px-4 text-left font-medium text-muted-foreground select-none">
+                            Logged On
+                          </th>
                           <th className="h-12 px-4 text-center font-medium text-muted-foreground select-none">
                             Actions
                           </th>
@@ -1784,7 +1807,13 @@ export default function MaterialLogsPage() {
                           const totalPrice = group.totalPrice;
                           const hasMultiple = group.records.length > 1;
                           const isExpanded = Boolean(expandedMaterialIds[group.productId]);
-                          const colCount = 3 + (isAdmin ? 2 : 0);
+                          const colCount = 4 + (isAdmin ? 2 : 0);
+                          const latestEntry = group.records.reduce<ProjectMaterialLog | undefined>((latest, cur) => {
+                            if (!latest) return cur;
+                            const latestTs = new Date(latest.createdAt || latest.date || 0).getTime();
+                            const curTs = new Date(cur.createdAt || cur.date || 0).getTime();
+                            return curTs >= latestTs ? cur : latest;
+                          }, group.records[0]);
 
                           return (
                             <Fragment key={group.productId}>
@@ -1830,6 +1859,9 @@ export default function MaterialLogsPage() {
                                       : "—"}
                                   </td>
                                 )}
+                                <td className="p-4 align-middle text-xs font-mono text-muted-foreground whitespace-nowrap">
+                                  {formatLoggedDateTime(latestEntry?.createdAt || latestEntry?.date)}
+                                </td>
                                 <td className="p-4 align-middle text-center">
                                   <div className="inline-flex items-center justify-center gap-1">
                                     <button
@@ -1875,8 +1907,8 @@ export default function MaterialLogsPage() {
                                             <div key={entry.id} className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs">
                                               <span className="text-muted-foreground font-mono">
                                                 Entry #{idx + 1}
-                                                {entry.createdAt
-                                                  ? ` • ${new Date(entry.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`
+                                                {entry.createdAt || entry.date
+                                                  ? ` • ${formatLoggedDateTime(entry.createdAt || entry.date)}`
                                                   : ""}
                                               </span>
                                               <div className="flex items-center gap-4">
